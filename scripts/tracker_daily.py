@@ -32,6 +32,37 @@ def naver(code, tries=3):
             time.sleep(1)
     return None
 
+NXT_START = pd.Timestamp('2025-03-04')
+
+def krx_fix(nv, yh):
+    """Naver's daily high/low/close include Nextrade (NXT) trading outside regular hours since 2025-03-04, so they differ
+    from the KRX regular-session prices that TradingView's KRX chart shows. For those dates, on every day where Yahoo's
+    KRX bar has the same open (same day, same price scale), take Yahoo's high/low/close. Older history stays Naver's."""
+    if yh is None or not len(yh): return nv
+    j = nv.loc[NXT_START:].join(yh[['Open', 'High', 'Low', 'Close']].add_suffix('_y'), how='left')
+    ok = (j.Open - j.Open_y).abs() < 1e-6
+    if not ok.any(): return nv
+    nv = nv.copy(); idx = j.index[ok]
+    for k in ('High', 'Low', 'Close'): nv.loc[idx, k] = j.loc[idx, k + '_y'].values
+    return nv
+
+def yahoo_kr(codes):
+    import yfinance as yf
+    out = {}
+    for i in range(0, len(codes), 100):
+        b = [c + '.KS' for c in codes[i:i + 100]]
+        try:
+            d = yf.download(b, start=str(NXT_START.date()), progress=False, auto_adjust=False, group_by='ticker', threads=True)
+        except Exception:
+            continue
+        for s in b:
+            try:
+                x = d[s][['Open', 'High', 'Low', 'Close', 'Volume']].dropna()
+                x = x[(x.Volume > 0) & (x.Close > 0)]
+                if len(x): out[s[:-3]] = x
+            except KeyError: pass
+    return out
+
 def fetch_kr():
     try:   # KRX listing; if KRX can't be reached (e.g. from an overseas server), use the saved list next to this script
         import FinanceDataReader as fdr
@@ -46,6 +77,11 @@ def fetch_kr():
             if df is not None:
                 df = clean(df, 0.35)   # KOSPI daily limit is +-30%
                 if len(df) >= 120: px[c] = df
+    try:   # KRX regular-session high/low/close since NXT began (see krx_fix)
+        yh = yahoo_kr(list(px)); px = {c: krx_fix(df, yh.get(c)) for c, df in px.items()}
+        print('krx_fix: yahoo bars for', len(yh), 'of', len(px))
+    except Exception as e:
+        print('krx_fix skipped:', e)
     idx = naver('KOSPI').Close
     return px, names, idx
 
