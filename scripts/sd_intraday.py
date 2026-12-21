@@ -38,9 +38,13 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     kst = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
     today = kst.strftime('%Y-%m-%d'); now = kst.strftime('%H:%M')
-    import FinanceDataReader as fdr
-    ls = fdr.StockListing('KOSPI'); ls = ls[ls.Code.str.endswith('0') & ~ls.Name.str.contains('스팩')]
-    names = dict(zip(ls.Code, ls.Name))
+    try:   # KRX listing; if KRX can't be reached (e.g. from an overseas server), use the saved list next to this script
+        import FinanceDataReader as fdr
+        ls = fdr.StockListing('KOSPI'); ls = ls[ls.Code.str.endswith('0') & ~ls.Name.str.contains('스팩')]
+        names = dict(zip(ls.Code, ls.Name))
+        if len(names) < 500: raise ValueError('short listing')
+    except Exception:
+        names = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kr_universe.json')))
     px = {}
     with ThreadPoolExecutor(8) as ex:
         for c, df in zip(names, ex.map(naver, names)):
