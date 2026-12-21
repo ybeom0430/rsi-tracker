@@ -5,8 +5,12 @@ import json, os, subprocess, sys, datetime as dt, shutil, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, 'data')
 out = tempfile.mkdtemp()
-subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'tracker_daily.py'), '--out', out,
-                '--log', os.path.join(D, 'log.json'), '--sdlog', os.path.join(D, 'sd_log.json')], check=True)
+now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+cases = (now.weekday() == 5 or '--cases' in sys.argv or not os.path.exists(os.path.join(D, 'cases', 'kr_index.json')))   # Saturday morning run (both markets closed for the week)
+cmd = [sys.executable, os.path.join(ROOT, 'scripts', 'tracker_daily.py'), '--out', out,
+       '--log', os.path.join(D, 'log.json'), '--sdlog', os.path.join(D, 'sd_log.json')]
+if cases: cmd += ['--cases', os.path.join(out, 'cases')]
+subprocess.run(cmd, check=True)
 s = json.load(open(os.path.join(out, 'summary.json')))
 today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
 def n(p): return len(json.load(open(p))['rows'])
@@ -22,4 +26,9 @@ if bad:
 for src, dst in [('current.json', 'current.json'), ('log.json', 'log.json'), ('summary_rows.json', 'summary.json'),
                  ('calibration_live.json', 'calibration_live.json'), ('sd_current.json', 'sd_current.json'), ('sd_log.json', 'sd_log.json')]:
     shutil.copy(os.path.join(out, src), os.path.join(D, dst))
+if cases:
+    ci = {mk: json.load(open(os.path.join(out, 'cases', f'{mk}_index.json'))) for mk in ('kr', 'us')}
+    if len(ci['kr']['rows']) >= 600 and len(ci['us']['rows']) >= 400:
+        shutil.rmtree(os.path.join(D, 'cases'), ignore_errors=True); shutil.copytree(os.path.join(out, 'cases'), os.path.join(D, 'cases'))
+    else: print('cases NOT updated: too few stocks')
 print(json.dumps(s, ensure_ascii=False))
