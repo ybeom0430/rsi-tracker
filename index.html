@@ -111,6 +111,18 @@ footer { color: var(--muted); font-size: 12.5px; margin-top: 24px; }
 .mcard dl { display: grid; grid-template-columns: 64px 1fr; gap: 3px 8px; margin: 0; font-size: 12.5px; }
 .mcard dt { color: var(--muted); } .mcard dd { margin: 0; }
 details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; }
+.steps { counter-reset: st; list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.steps li { counter-increment: st; position: relative; padding: 8px 12px 8px 44px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; }
+.steps li::before { content: counter(st); position: absolute; left: 12px; top: 8px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 12.5px; display: grid; place-items: center; }
+.steps li b { display: block; font-size: 14px; }
+.steps li span { color: var(--muted); }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 4px; font-size: 13px; }
+.flow .node { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 6px 10px; text-align: center; }
+.flow .node small { display: block; color: var(--muted); font-size: 11.5px; }
+.flow .arr { color: var(--muted); font-size: 12px; text-align: center; }
+.flow .arr small { display: block; font-size: 11px; }
+.flow .sig { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); font-weight: 700; }
+.flow .end { display: flex; gap: 4px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -183,6 +195,26 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>지금 수급존이 살아 있는 종목</h2>
         <div class="muted">종목당 한 줄(여러 봉·설정에서 잡히면 "존 N개"). 상태가 <b>오늘 매수 신호</b>면 오늘 종가가 매수 자리, <b>돌파 대기</b>면 존 상단 위로 아직 안 올라감, <b>되돌림 대기</b>면 상단을 뚫은 뒤 다시 내려오기를 기다리는 중입니다.</div>
+        <details class="mexp"><summary>상태(돌파 대기·되돌림 대기·신호·진행 중)는 어떻게 정하나요?</summary><div><h2>"오늘 매수 신호"는 이렇게 잡습니다</h2>
+<ol class="steps">
+<li><b>전날 종가를 받습니다</b><span>화~토 아침 7시 43분에 코스피(네이버)·S&amp;P500(Yahoo) 전 종목의 확정 일봉을 받습니다. 그래서 "오늘 매수 신호"는 <u>가장 최근 장 마감 종가</u> 기준입니다(화면 오른쪽 위 기준일).</span></li>
+<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
+<li><b>매수 방식 4가지 조건을 검사합니다</b><span>살아 있는 존마다 아래 그림의 단계 중 어디에 있는지 판정합니다. <u>기준일 하루 동안 매수 조건이 처음 충족된 경우</u>가 "오늘 매수 신호"입니다. 예를 들어 상단 돌파는 "기준일 종가가 처음으로 상단 위", 수요존 되돌림은 "상단 위로 올라간 뒤 기준일 장중 저가가 처음으로 상단에 닿음"입니다.</span></li>
+<li><b>실전 기록에 그대로 저장합니다</b><span>신호가 뜬 날의 매수가·손절가·과거 적중률(예측)을 저장하고, 이후 매일 +10% 도달·손절·120일 정리를 채점합니다. 한 번 저장된 기록은 바꾸지 않습니다.</span></li>
+<li><b>장중에는 잠정 신호만 따로 봅니다</b><span>평일 10~15시 매시, 지금까지의 장중 시세로 같은 계산을 해서 "장중 신호" 탭에 보여 줍니다. 종가가 나오기 전이라 사라질 수 있어 실전 기록에는 넣지 않습니다.</span></li>
+</ol>
+<h3>한 존의 상태는 이렇게 바뀝니다</h3>
+<div class="flow">
+  <div class="node">존 생성<small>RSI 3봉 연속</small></div><div class="arr">→</div>
+  <div class="node">돌파 대기<small>아직 상단 위로 마감 못 함</small></div><div class="arr">→<small>종가 &gt; 상단</small></div>
+  <div class="node sig">신호: 상단 돌파<small>그날 종가에 매수</small></div><div class="arr">→</div>
+  <div class="node">되돌림 대기<small>상단 위에 있음</small></div><div class="arr">→<small>저가 ≤ 상단</small></div>
+  <div class="node sig">신호: 되돌림<small>상단 가격에 매수</small></div><div class="arr">→</div>
+  <div class="node">매수 후 진행 중</div><div class="arr">→</div>
+  <div class="end"><span class="pill p-good">+10% 도달</span><span class="pill p-bad">손절</span><span class="pill p-neu">120일 정리</span></div>
+</div>
+<div class="muted small">수요존이면 "되돌림" 신호가 수요존 되돌림, 공급존이면 공급존 돌파 후 되돌림입니다. 과매도 확정 즉시는 "존 생성" 그날이 곧 신호입니다. 중간에 새 존이 생기면 이전 존은 끝나고 새 존이 다시 처음부터 시작합니다. 한 종목이 여러 봉·설정에서 동시에 신호를 낼 수 있어서, 화면에서는 종목당 한 줄로 묶고 "존 N개"로 표시합니다.</div>
+</div></details>
         <details class="mexp"><summary>매수 방식이 뭔가요? (그림으로 보기)</summary><div class="methods" data-methods></div></details>
         <div class="controls">
           <label>시장<select id="n-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label>
@@ -200,6 +232,26 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
     </div>
 
     <div class="panel" id="sd-today">
+      <details class="mexp"><summary>오늘 매수 신호는 어떻게 잡나요?</summary><div class="card"><h2>"오늘 매수 신호"는 이렇게 잡습니다</h2>
+<ol class="steps">
+<li><b>전날 종가를 받습니다</b><span>화~토 아침 7시 43분에 코스피(네이버)·S&amp;P500(Yahoo) 전 종목의 확정 일봉을 받습니다. 그래서 "오늘 매수 신호"는 <u>가장 최근 장 마감 종가</u> 기준입니다(화면 오른쪽 위 기준일).</span></li>
+<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
+<li><b>매수 방식 4가지 조건을 검사합니다</b><span>살아 있는 존마다 아래 그림의 단계 중 어디에 있는지 판정합니다. <u>기준일 하루 동안 매수 조건이 처음 충족된 경우</u>가 "오늘 매수 신호"입니다. 예를 들어 상단 돌파는 "기준일 종가가 처음으로 상단 위", 수요존 되돌림은 "상단 위로 올라간 뒤 기준일 장중 저가가 처음으로 상단에 닿음"입니다.</span></li>
+<li><b>실전 기록에 그대로 저장합니다</b><span>신호가 뜬 날의 매수가·손절가·과거 적중률(예측)을 저장하고, 이후 매일 +10% 도달·손절·120일 정리를 채점합니다. 한 번 저장된 기록은 바꾸지 않습니다.</span></li>
+<li><b>장중에는 잠정 신호만 따로 봅니다</b><span>평일 10~15시 매시, 지금까지의 장중 시세로 같은 계산을 해서 "장중 신호" 탭에 보여 줍니다. 종가가 나오기 전이라 사라질 수 있어 실전 기록에는 넣지 않습니다.</span></li>
+</ol>
+<h3>한 존의 상태는 이렇게 바뀝니다</h3>
+<div class="flow">
+  <div class="node">존 생성<small>RSI 3봉 연속</small></div><div class="arr">→</div>
+  <div class="node">돌파 대기<small>아직 상단 위로 마감 못 함</small></div><div class="arr">→<small>종가 &gt; 상단</small></div>
+  <div class="node sig">신호: 상단 돌파<small>그날 종가에 매수</small></div><div class="arr">→</div>
+  <div class="node">되돌림 대기<small>상단 위에 있음</small></div><div class="arr">→<small>저가 ≤ 상단</small></div>
+  <div class="node sig">신호: 되돌림<small>상단 가격에 매수</small></div><div class="arr">→</div>
+  <div class="node">매수 후 진행 중</div><div class="arr">→</div>
+  <div class="end"><span class="pill p-good">+10% 도달</span><span class="pill p-bad">손절</span><span class="pill p-neu">120일 정리</span></div>
+</div>
+<div class="muted small">수요존이면 "되돌림" 신호가 수요존 되돌림, 공급존이면 공급존 돌파 후 되돌림입니다. 과매도 확정 즉시는 "존 생성" 그날이 곧 신호입니다. 중간에 새 존이 생기면 이전 존은 끝나고 새 존이 다시 처음부터 시작합니다. 한 종목이 여러 봉·설정에서 동시에 신호를 낼 수 있어서, 화면에서는 종목당 한 줄로 묶고 "존 N개"로 표시합니다.</div>
+</div></details>
       <div class="card">
         <h2>오늘 매수 신호</h2>
         <div class="muted">장 마감 확정 종가 기준입니다. 이 신호들은 매수가와 함께 실전 기록에 저장되고, 이후 +10% 도달·손절 결과가 매일 채점됩니다. 백테스트에서 나았던 방식이 먼저 나옵니다.</div>
@@ -268,7 +320,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
       </div>
     </div>
     <div class="panel" id="dv-today">
-      <div class="card"><h2>오늘 새로 구간에 들어온 종목</h2><div class="muted">예측 확률과 함께 실전 기록에 저장되고 결과가 매일 채점됩니다.</div><div class="cards" id="d-cards" style="margin-top:10px"></div></div>
+      <div class="card"><h2>오늘 새로 구간에 들어온 종목</h2><div class="muted">가장 최근 장 마감 종가 기준으로, 다이버전스 구간 상단 위에 있던 주가가 <b>그날 처음으로</b> 장중 저가가 상단 아래로 내려와 구간 안에 들어온 종목입니다(구간 진입 = 매수 가정, 그날 종가). 예측 확률과 함께 실전 기록에 저장되고 결과가 매일 채점됩니다.</div><div class="cards" id="d-cards" style="margin-top:10px"></div></div>
     </div>
     <div class="panel" id="dv-log">
       <div class="card">
@@ -306,6 +358,28 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
         <h3>② 트레이딩뷰 RSI 수급존</h3>
         <p class="muted">트레이딩뷰 공개 스크립트 "RSI Based Automatic Supply and Demand"와 같은 규칙입니다. RSI(7·14·21·28)가 30 아래에 3봉 연달아 머물면 그 3번째 봉의 저가~고가가 <b>수요존</b>, 70 위에 3봉 머물면 <b>공급존</b>이 됩니다. 존은 다음 존이 생길 때까지 이어집니다(차트의 파란 박스). 일봉·주봉·월봉 모두 계산하고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다.</p>
         <div class="methods" data-methods></div>
+      </div>
+      <div class="card"><h2>"오늘 매수 신호"는 이렇게 잡습니다</h2>
+<ol class="steps">
+<li><b>전날 종가를 받습니다</b><span>화~토 아침 7시 43분에 코스피(네이버)·S&amp;P500(Yahoo) 전 종목의 확정 일봉을 받습니다. 그래서 "오늘 매수 신호"는 <u>가장 최근 장 마감 종가</u> 기준입니다(화면 오른쪽 위 기준일).</span></li>
+<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
+<li><b>매수 방식 4가지 조건을 검사합니다</b><span>살아 있는 존마다 아래 그림의 단계 중 어디에 있는지 판정합니다. <u>기준일 하루 동안 매수 조건이 처음 충족된 경우</u>가 "오늘 매수 신호"입니다. 예를 들어 상단 돌파는 "기준일 종가가 처음으로 상단 위", 수요존 되돌림은 "상단 위로 올라간 뒤 기준일 장중 저가가 처음으로 상단에 닿음"입니다.</span></li>
+<li><b>실전 기록에 그대로 저장합니다</b><span>신호가 뜬 날의 매수가·손절가·과거 적중률(예측)을 저장하고, 이후 매일 +10% 도달·손절·120일 정리를 채점합니다. 한 번 저장된 기록은 바꾸지 않습니다.</span></li>
+<li><b>장중에는 잠정 신호만 따로 봅니다</b><span>평일 10~15시 매시, 지금까지의 장중 시세로 같은 계산을 해서 "장중 신호" 탭에 보여 줍니다. 종가가 나오기 전이라 사라질 수 있어 실전 기록에는 넣지 않습니다.</span></li>
+</ol>
+<h3>한 존의 상태는 이렇게 바뀝니다</h3>
+<div class="flow">
+  <div class="node">존 생성<small>RSI 3봉 연속</small></div><div class="arr">→</div>
+  <div class="node">돌파 대기<small>아직 상단 위로 마감 못 함</small></div><div class="arr">→<small>종가 &gt; 상단</small></div>
+  <div class="node sig">신호: 상단 돌파<small>그날 종가에 매수</small></div><div class="arr">→</div>
+  <div class="node">되돌림 대기<small>상단 위에 있음</small></div><div class="arr">→<small>저가 ≤ 상단</small></div>
+  <div class="node sig">신호: 되돌림<small>상단 가격에 매수</small></div><div class="arr">→</div>
+  <div class="node">매수 후 진행 중</div><div class="arr">→</div>
+  <div class="end"><span class="pill p-good">+10% 도달</span><span class="pill p-bad">손절</span><span class="pill p-neu">120일 정리</span></div>
+</div>
+<div class="muted small">수요존이면 "되돌림" 신호가 수요존 되돌림, 공급존이면 공급존 돌파 후 되돌림입니다. 과매도 확정 즉시는 "존 생성" 그날이 곧 신호입니다. 중간에 새 존이 생기면 이전 존은 끝나고 새 존이 다시 처음부터 시작합니다. 한 종목이 여러 봉·설정에서 동시에 신호를 낼 수 있어서, 화면에서는 종목당 한 줄로 묶고 "존 N개"로 표시합니다.</div>
+</div>
+      <div class="card guide">
         <p class="muted">존 하단 -2% 아래로 마감하면 그 존은 깨진 것으로 보고 목록에서 뺍니다. 트레이딩뷰 화면에는 깨진 존도 계속 그려질 수 있습니다.</p>
         <h3>① 일반 RSI 다이버전스</h3>
         <p class="muted">RSI(14) 상승 다이버전스(가격 저점은 낮아지고 RSI 저점은 높아짐)를 트레이딩뷰 기본 지표와 같은 방식(피벗 좌우 5봉, 직전 저점과 비교)으로 찾습니다. 구간 = 두 저점 중 낮은 값 ~ 두 저점 사이 최고가. 주가가 상단 위로 올라갔다가 다시 상단 아래로 들어오면 "구간 진입"입니다. 손절은 하단 -2% 아래 마감.</p>
