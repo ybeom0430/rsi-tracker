@@ -1,6 +1,7 @@
 """RSI supply/demand zones (TradingView "RSI Based Automatic Supply and Demand") - daily scan for the tracker.
-Zone: RSI(len) below 30 for N bars in a row -> on the N-th bar, that bar's low..high is a DEMAND zone; above 70 -> SUPPLY.
-One zone at a time per (bar, setting): a new zone of either kind replaces the old one. Settings 7/3, 14/3, 21/5, 28/3.
+Zone (exactly as the Pine script): count consecutive bars with RSI above 70 or below 30; from the N-th such bar on, every bar
+of the run moves the zone to its own low..high, so the zone is the last bar of the run (DEMAND if its RSI < 30, SUPPLY if > 70).
+One zone at a time per (bar, setting). Settings RSI 7/14/21/28, 3 confirmation bars (the script shows only RSI 14 by default).
 Weekly/monthly bars still in progress are left out. A zone stops being usable when it is replaced, when a daily close
 goes below bottom -2% (the stop), or after D120 / W250 / M750 trading days.
 Buy setups (same as the backtest):
@@ -8,6 +9,7 @@ Buy setups (same as the backtest):
   RETEST demand zone; a close above the top first, then the day's low comes back to the top -> buy at min(open, top)
   FLIP   supply zone; a close above the top (breakout), then the low comes back to the top -> buy at min(open, top)
   BREAK  any zone; the first daily close above the top -> buy at that close; the top is the defense line (stop: close below top -2%)
+  ENTER  the script's own alert "Price Enters S/D Zone": the first close inside the zone after a close outside it -> buy at that close
 States for the board: 오늘 매수 신호 / 되돌림 대기 (armed, waiting for the touch) / 돌파 대기 (not yet closed above the top) /
 매수 후 진행 중 (the touch already happened).
 Outcome of a logged signal: +10% at the high before a close below the stop, within 120 trading days; else 120-day close."""
@@ -16,7 +18,7 @@ import numpy as np, pandas as pd
 AGE = {'D': 120, 'W': 250, 'M': 750}
 SETS = [(7, 3), (14, 3), (21, 3), (28, 3)]
 TF_KO = {'D': '일봉', 'W': '주봉', 'M': '월봉'}
-SU_KO = {'NOW': '과매도 확정 즉시', 'RETEST': '수요존 되돌림', 'FLIP': '공급존 돌파 후 되돌림', 'BREAK': '상단 돌파'}
+SU_KO = {'NOW': '과매도 확정 즉시', 'RETEST': '수요존 되돌림', 'FLIP': '공급존 돌파 후 되돌림', 'BREAK': '상단 돌파', 'ENTER': '존 진입 (알림)'}
 HOW = {'target': '+10% 도달', 'stop': '손절', 'time': '120일 정리', 'open': '진행 중'}
 
 def rsi(c, n):
@@ -36,15 +38,17 @@ def bars(df, tf):
     return o if done else o.iloc[:-1]
 
 def zones(df, tf, n, N):
+    """As in the TradingView script (RSI S/D, Lij_MC v4): count consecutive bars with RSI above 70 OR below 30;
+    from the N-th such bar on, EVERY bar of the run sets the zone to its own low..high (the last bar of the run wins).
+    Each zone: (kind, bar date, low, high, first) - kind 'S' if that bar's RSI > 70 else 'D'; first = it is the N-th bar."""
     b = bars(df, tf)
     if len(b) < n + N + 5: return []
     r = rsi(b.Close, n).values; lo = b.Low.values; hi = b.High.values
-    out = []; cos = cob = 0
+    out = []; cnt = 0
     for i in range(len(b)):
-        cos = cos + 1 if r[i] < 30 else 0
-        cob = cob + 1 if r[i] > 70 else 0
-        if cos == N: out.append(('D', b.index[i], float(lo[i]), float(hi[i])))
-        if cob == N: out.append(('S', b.index[i], float(lo[i]), float(hi[i])))
+        up, dn = r[i] > 70, r[i] < 30
+        cnt = cnt + 1 if (up or dn) else 0
+        if cnt >= N: out.append(('S' if up else 'D', b.index[i], float(lo[i]), float(hi[i]), cnt == N))
     return out
 
 def outcome(h, c, t, px, stop):
@@ -66,7 +70,7 @@ def scan_stock(df, mk, code, name):
             zs = zones(df, tf, ln, N)
             if not zs: continue
             k = len(zs) - 1
-            kind, when, zb, zt = zs[k]
+            kind, when, zb, zt, first = zs[k]
             st = d.searchsorted(when, side='right')
             if n - st >= AGE[tf]: continue
             stop = zb * 0.98
@@ -80,6 +84,20 @@ def scan_stock(df, mk, code, name):
                         to_top=round((zt / c[-1] - 1) * 100, 2))
             setup = 'RETEST' if kind == 'D' else 'FLIP'
             above = np.nonzero(cc > zt)[0]
+            # ENTER: first close inside the zone after a close outside it (the script's alert)
+            if st < n:
+                inside = (cc >= zb) & (cc <= zt)
+                prev_out = np.r_[not (zb <= c[st - 1] <= zt), ~inside[:-1]]
+                ins = np.nonzero(inside & prev_out)[0]
+                if len(ins):
+                    je = st + ins[0]
+                    erow = dict(base, setup=SU_KO['ENTER'], entry=round(float(c[je]), 2), entry_date=d[je].strftime('%Y-%m-%d'),
+                                stop_dist=round((stop / c[je] - 1) * 100, 2))
+                    if je == n - 1:
+                        rows.append(dict(erow, state='오늘 매수 신호'))
+                    else:
+                        how, ret, days = outcome(h, c, je + 1, float(c[je]), stop)
+                        if how == 'open': rows.append(dict(erow, state='매수 후 진행 중', ret_now=round(ret * 100, 2), days_held=int(days)))
             if len(above):   # BREAK: first close above the top; the top -2% is the stop
                 jb = st + above[0]; bstop = zt * 0.98
                 brow = dict(base, setup=SU_KO['BREAK'], stop=round(bstop, 2), entry=round(float(c[jb]), 2),
@@ -89,7 +107,7 @@ def scan_stock(df, mk, code, name):
                 else:
                     how, ret, days = outcome(h, c, jb + 1, float(c[jb]), bstop)
                     if how == 'open': rows.append(dict(brow, state='매수 후 진행 중', ret_now=round(ret * 100, 2), days_held=int(days)))
-            if kind == 'D' and st == n:   # zone confirmed on today's bar
+            if kind == 'D' and st == n and first:   # zone confirmed on today's bar (N-th oversold bar)
                 rows.append(dict(base, setup=SU_KO['NOW'], state='오늘 매수 신호', entry=round(float(c[-1]), 2),
                                  stop_dist=round((stop / c[-1] - 1) * 100, 2), entry_date=base['date']))
                 continue
@@ -120,7 +138,7 @@ def update_log(log, px_by_market):
         if df is None: continue
         d = df.index; t = d.searchsorted(pd.Timestamp(e['entry_date']))
         if t >= len(d) or d[t] != pd.Timestamp(e['entry_date']): continue
-        start = t + 1 if e['setup'] in (SU_KO['NOW'], SU_KO['BREAK']) else t   # NOW and BREAK buy at the close, so exits start the next day
+        start = t + 1 if e['setup'] in (SU_KO['NOW'], SU_KO['BREAK'], SU_KO['ENTER']) else t   # NOW and BREAK buy at the close, so exits start the next day
         if start >= len(d): continue
         how, ret, days = outcome(df.High.values, df.Close.values, start, e['entry'], e['stop'])
         e['status'] = HOW[how]; e['result_ret'] = round(ret * 100, 2); e['result_days'] = int(days)

@@ -156,7 +156,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
 
     <div class="panel" id="sd-sum">
       <div class="verdict neutral" id="sd-verdict"><div class="ic">=</div><div><h2>불러오는 중…</h2><p></p></div></div>
-      <div class="card"><h2>매수 방식 4가지</h2><div class="muted">모두 같은 수급존 박스(RSI가 30 아래 또는 70 위에 3봉 연달아 머문 봉의 저가~고가)를 쓰고, 언제·얼마에 사는지와 손절선만 다릅니다. 목표는 모두 매수가 +10%, 최대 120거래일 보유입니다. 오른쪽 위 표시는 코스피 일봉 백테스트 판정입니다.</div><div class="methods" data-methods></div></div>
+      <div class="card"><h2>매수 방식 5가지</h2><div class="muted">모두 같은 수급존 박스를 씁니다. RSI가 30 아래(또는 70 위)에 3봉 이상 연달아 머무는 동안 3번째 봉부터 매 봉마다 박스가 그 봉의 저가~고가로 옮겨지므로, 박스는 <b>연속 구간의 마지막 봉</b>입니다. 방식마다 언제·얼마에 사는지와 손절선만 다릅니다. 목표는 모두 매수가 +10%, 최대 120거래일 보유입니다. 오른쪽 위 표시는 코스피 일봉 백테스트 판정입니다.</div><div class="methods" data-methods></div></div>
       <div class="kpis">
         <div class="kpi"><div class="l">지금 수급존이 살아 있는 종목</div><div class="v" id="k-sd-stocks">–</div><div class="s" id="k-sd-stocks-s"></div></div>
         <div class="kpi"><div class="l">오늘 매수 신호</div><div class="v" id="k-sd-sig">–</div><div class="s">장 마감 종가 기준 · 실전 기록에 저장</div></div>
@@ -176,7 +176,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
         <div class="controls">
           <div class="seg" id="sd-cal-src"><button data-v="bt" aria-pressed="true">백테스트 2025.7~</button><button data-v="live">실전 기록</button></div>
           <label>시장<select id="sd-cal-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label>
-          <label>매수 방식<select id="sd-cal-su"><option value="">전체</option><option title="박스 상단 위로 처음 마감한 날 종가에 매수, 손절은 상단 -2%">상단 돌파</option><option title="수요존 위로 올라간 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">수요존 되돌림</option><option title="공급존을 뚫은 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">공급존 돌파 후 되돌림</option><option title="수요존이 생긴 날 종가에 매수, 손절은 하단 -2%">과매도 확정 즉시</option></select></label>
+          <label>매수 방식<select id="sd-cal-su"><option value="">전체</option><option title="박스 상단 위로 처음 마감한 날 종가에 매수, 손절은 상단 -2%">상단 돌파</option><option title="수요존 위로 올라간 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">수요존 되돌림</option><option title="공급존을 뚫은 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">공급존 돌파 후 되돌림</option><option title="수요존이 생긴 날 종가에 매수, 손절은 하단 -2%">과매도 확정 즉시</option><option title="종가가 박스 안으로 처음 들어온 날 종가에 매수(지표 자체 알림), 손절은 하단 -2%">존 진입 (알림)</option></select></label>
         </div>
         <div class="legend"><span><i style="background:var(--bar)"></i>예측</span><span><i style="background:var(--dot);border-radius:50%"></i>실제 +10% 도달률</span></div>
         <div class="chart" id="sd-cal"></div>
@@ -185,7 +185,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
         <h2>매수 방식·봉별 자세히</h2>
         <div class="controls">
           <label>시장<select id="sd-det-mk"><option>코스피</option><option>미국 S&amp;P500</option></select></label>
-          <label>RSI 설정<select id="sd-det-set"><option value="합산">4개 설정 합산</option><option>RSI 7·3봉</option><option>RSI 14·3봉</option><option>RSI 21·3봉</option><option>RSI 28·3봉</option></select></label>
+          <label>RSI 설정<select id="sd-det-set"><option value="합산">4개 설정 합산</option><option>RSI 7·3봉</option><option value="RSI 14·3봉">RSI 14·3봉 (트레이딩뷰 기본)</option><option>RSI 21·3봉</option><option>RSI 28·3봉</option></select></label>
         </div>
         <div class="tw"><table><thead><tr><th class="l">매수 방식</th><th class="l">봉</th><th>과거 매매 수</th><th>+10% 도달</th><th>본전 승률</th><th>매매당 수익</th><th class="l">같은 날 통제 대비</th><th>실전 확정</th><th>실전 +10% 도달</th></tr></thead><tbody id="sd-det"></tbody></table></div>
       </div>
@@ -198,7 +198,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
         <details class="mexp"><summary>상태(돌파 대기·되돌림 대기·신호·진행 중)는 어떻게 정하나요?</summary><div><h2>"오늘 매수 신호"는 이렇게 잡습니다</h2>
 <ol class="steps">
 <li><b>전날 종가를 받습니다</b><span>화~토 아침 7시 43분에 코스피(네이버)·S&amp;P500(Yahoo) 전 종목의 확정 일봉을 받습니다. 그래서 "오늘 매수 신호"는 <u>가장 최근 장 마감 종가</u> 기준입니다(화면 오른쪽 위 기준일).</span></li>
-<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
+<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다(트레이딩뷰 기본 화면은 RSI 14). RSI가 과매도·과매수에 계속 머물면 박스가 매일 그 날 봉으로 옮겨집니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
 <li><b>매수 방식 4가지 조건을 검사합니다</b><span>살아 있는 존마다 아래 그림의 단계 중 어디에 있는지 판정합니다. <u>기준일 하루 동안 매수 조건이 처음 충족된 경우</u>가 "오늘 매수 신호"입니다. 예를 들어 상단 돌파는 "기준일 종가가 처음으로 상단 위", 수요존 되돌림은 "상단 위로 올라간 뒤 기준일 장중 저가가 처음으로 상단에 닿음"입니다.</span></li>
 <li><b>실전 기록에 그대로 저장합니다</b><span>신호가 뜬 날의 매수가·손절가·과거 적중률(예측)을 저장하고, 이후 매일 +10% 도달·손절·120일 정리를 채점합니다. 한 번 저장된 기록은 바꾸지 않습니다.</span></li>
 <li><b>장중에는 잠정 신호만 따로 봅니다</b><span>평일 10~15시 매시, 지금까지의 장중 시세로 같은 계산을 해서 "장중 신호" 탭에 보여 줍니다. 종가가 나오기 전이라 사라질 수 있어 실전 기록에는 넣지 않습니다.</span></li>
@@ -219,7 +219,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
         <div class="controls">
           <label>시장<select id="n-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label>
           <label>상태<select id="n-st"><option value="">전체</option><option>오늘 매수 신호</option><option>매수 후 진행 중</option><option>되돌림 대기</option><option>돌파 대기</option></select></label>
-          <label>매수 방식<select id="n-su"><option value="">전체</option><option title="박스 상단 위로 처음 마감한 날 종가에 매수, 손절은 상단 -2%">상단 돌파</option><option title="수요존 위로 올라간 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">수요존 되돌림</option><option title="공급존을 뚫은 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">공급존 돌파 후 되돌림</option><option title="수요존이 생긴 날 종가에 매수, 손절은 하단 -2%">과매도 확정 즉시</option></select></label>
+          <label>매수 방식<select id="n-su"><option value="">전체</option><option title="박스 상단 위로 처음 마감한 날 종가에 매수, 손절은 상단 -2%">상단 돌파</option><option title="수요존 위로 올라간 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">수요존 되돌림</option><option title="공급존을 뚫은 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">공급존 돌파 후 되돌림</option><option title="수요존이 생긴 날 종가에 매수, 손절은 하단 -2%">과매도 확정 즉시</option><option title="종가가 박스 안으로 처음 들어온 날 종가에 매수(지표 자체 알림), 손절은 하단 -2%">존 진입 (알림)</option></select></label>
           <label>봉<select id="n-tf"><option value="">전체</option><option>일봉</option><option>주봉</option><option>월봉</option></select></label>
           <label>정렬<select id="n-sort"><option value="state">상태 순</option><option value="top">존 상단에 가까운 순</option><option value="stop">손절폭 작은 순</option><option value="hit">과거 적중률 높은 순</option></select></label>
           <label>종목<input type="search" id="n-q" placeholder="이름 또는 코드"></label>
@@ -235,7 +235,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
       <details class="mexp"><summary>오늘 매수 신호는 어떻게 잡나요?</summary><div class="card"><h2>"오늘 매수 신호"는 이렇게 잡습니다</h2>
 <ol class="steps">
 <li><b>전날 종가를 받습니다</b><span>화~토 아침 7시 43분에 코스피(네이버)·S&amp;P500(Yahoo) 전 종목의 확정 일봉을 받습니다. 그래서 "오늘 매수 신호"는 <u>가장 최근 장 마감 종가</u> 기준입니다(화면 오른쪽 위 기준일).</span></li>
-<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
+<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다(트레이딩뷰 기본 화면은 RSI 14). RSI가 과매도·과매수에 계속 머물면 박스가 매일 그 날 봉으로 옮겨집니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
 <li><b>매수 방식 4가지 조건을 검사합니다</b><span>살아 있는 존마다 아래 그림의 단계 중 어디에 있는지 판정합니다. <u>기준일 하루 동안 매수 조건이 처음 충족된 경우</u>가 "오늘 매수 신호"입니다. 예를 들어 상단 돌파는 "기준일 종가가 처음으로 상단 위", 수요존 되돌림은 "상단 위로 올라간 뒤 기준일 장중 저가가 처음으로 상단에 닿음"입니다.</span></li>
 <li><b>실전 기록에 그대로 저장합니다</b><span>신호가 뜬 날의 매수가·손절가·과거 적중률(예측)을 저장하고, 이후 매일 +10% 도달·손절·120일 정리를 채점합니다. 한 번 저장된 기록은 바꾸지 않습니다.</span></li>
 <li><b>장중에는 잠정 신호만 따로 봅니다</b><span>평일 10~15시 매시, 지금까지의 장중 시세로 같은 계산을 해서 "장중 신호" 탭에 보여 줍니다. 종가가 나오기 전이라 사라질 수 있어 실전 기록에는 넣지 않습니다.</span></li>
@@ -356,13 +356,13 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
       <div class="card guide">
         <h2>읽는 법</h2>
         <h3>② 트레이딩뷰 RSI 수급존</h3>
-        <p class="muted">트레이딩뷰 공개 스크립트 "RSI Based Automatic Supply and Demand"와 같은 규칙입니다. RSI(7·14·21·28)가 30 아래에 3봉 연달아 머물면 그 3번째 봉의 저가~고가가 <b>수요존</b>, 70 위에 3봉 머물면 <b>공급존</b>이 됩니다. 존은 다음 존이 생길 때까지 이어집니다(차트의 파란 박스). 일봉·주봉·월봉 모두 계산하고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다.</p>
+        <p class="muted">트레이딩뷰 공개 스크립트 "RSI Based Automatic Supply and Demand"(RSI S/D, Lij_MC v4) 코드와 같은 규칙입니다. RSI가 70 위 또는 30 아래에 연달아 머문 봉 수를 세다가, 3봉째부터는 <b>매 봉마다 박스를 그 봉의 저가~고가로 옮깁니다</b>. 그래서 박스는 연속 구간의 마지막 봉이 되고, 그 봉의 RSI가 30 아래면 <b>수요존</b>, 70 위면 <b>공급존</b>입니다. 박스는 다음 박스가 생길 때까지 이어집니다(차트의 파란 박스). 스크립트 기본 설정은 <b>RSI 14 박스만 화면에 표시</b>하고 7·21·28은 꺼져 있습니다. 여기서는 네 가지를 모두 계산하고 RSI 설정 필터로 나눠 볼 수 있게 했습니다. 일봉·주봉·월봉 모두 계산하며, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다.</p>
         <div class="methods" data-methods></div>
       </div>
       <div class="card"><h2>"오늘 매수 신호"는 이렇게 잡습니다</h2>
 <ol class="steps">
 <li><b>전날 종가를 받습니다</b><span>화~토 아침 7시 43분에 코스피(네이버)·S&amp;P500(Yahoo) 전 종목의 확정 일봉을 받습니다. 그래서 "오늘 매수 신호"는 <u>가장 최근 장 마감 종가</u> 기준입니다(화면 오른쪽 위 기준일).</span></li>
-<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
+<li><b>종목마다 수급존을 다시 그립니다</b><span>일봉·주봉·월봉 × RSI 7·14·21·28 = 12가지로 존을 계산합니다(트레이딩뷰 기본 화면은 RSI 14). RSI가 과매도·과매수에 계속 머물면 박스가 매일 그 날 봉으로 옮겨집니다. 각 경우에서 <u>가장 최근 존 하나만</u> 살아 있고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다. 종가가 존 하단 -2% 아래로 끝난 적이 있으면 깨진 존으로 보고 뺍니다.</span></li>
 <li><b>매수 방식 4가지 조건을 검사합니다</b><span>살아 있는 존마다 아래 그림의 단계 중 어디에 있는지 판정합니다. <u>기준일 하루 동안 매수 조건이 처음 충족된 경우</u>가 "오늘 매수 신호"입니다. 예를 들어 상단 돌파는 "기준일 종가가 처음으로 상단 위", 수요존 되돌림은 "상단 위로 올라간 뒤 기준일 장중 저가가 처음으로 상단에 닿음"입니다.</span></li>
 <li><b>실전 기록에 그대로 저장합니다</b><span>신호가 뜬 날의 매수가·손절가·과거 적중률(예측)을 저장하고, 이후 매일 +10% 도달·손절·120일 정리를 채점합니다. 한 번 저장된 기록은 바꾸지 않습니다.</span></li>
 <li><b>장중에는 잠정 신호만 따로 봅니다</b><span>평일 10~15시 매시, 지금까지의 장중 시세로 같은 계산을 해서 "장중 신호" 탭에 보여 줍니다. 종가가 나오기 전이라 사라질 수 있어 실전 기록에는 넣지 않습니다.</span></li>
@@ -543,7 +543,7 @@ function renderSdSummary() {
   $('k-sd-bt').textContent = all ? fmtP(all.actual) : '–'; $('k-sd-bt-s').textContent = all ? `예측 ${fmtP(all.pred)} · 매매당 ${sgn(all.ret * 100, 2)} · ${all.n.toLocaleString()}건` : '';
   // matrix
   const mk = segVal('sd-mx-mk') || '코스피', box = $('sd-matrix'); box.replaceChildren();
-  const SUS = ['상단 돌파', '수요존 되돌림', '공급존 돌파 후 되돌림', '과매도 확정 즉시'], TFS = ['일봉', '주봉', '월봉'];
+  const SUS = ['상단 돌파', '존 진입 (알림)', '수요존 되돌림', '공급존 돌파 후 되돌림', '과매도 확정 즉시'], TFS = ['일봉', '주봉', '월봉'];
   const t = el('table', 'matrix'), hr = el('tr'); hr.appendChild(el('th', '', '')); TFS.forEach((f) => hr.appendChild(el('th', '', f))); t.appendChild(hr);
   SUS.forEach((su) => {
     const tr = el('tr'); tr.appendChild(el('td', 'rowh', su));
@@ -713,6 +713,9 @@ const METHODS = [
   { name: '상단 돌파', one: '박스 위로 뚫고 올라가면 바로 산다. 뚫은 상단이 이제 바닥(방어선)이 된다고 본다.',
     when: '종가가 처음으로 존 상단 위에서 끝난 날', price: '그날 종가', stop: '종가가 존 상단 -2% 아래로 끝나면', kind: 'any', path: 'break',
     note: '손절선이 가까워(보통 -3~5%) 손실은 작지만 자주 손절됩니다.' },
+  { name: '존 진입 (알림)', one: '지표 코드에 들어 있는 알림 조건 그대로: 종가가 박스 안으로 처음 들어오면 산다.',
+    when: '종가가 박스 밖에 있다가 처음으로 박스 안(하단~상단)에서 끝난 날', price: '그날 종가', stop: '종가가 존 하단 -2% 아래로 끝나면', kind: 'any', path: 'enter',
+    note: '트레이딩뷰 알림 "Price Enters S/D Zone"이 울리는 날과 같습니다. 위에서 내려오든 아래서 올라오든 들어오면 신호입니다.' },
   { name: '수요존 되돌림', one: '과매도로 생긴 박스(수요존) 위로 올라간 뒤, 다시 박스 상단까지 내려오면 산다.',
     when: '존 위로 올라간 뒤, 장중 저가가 존 상단에 닿은 날', price: '존 상단 가격 (시가가 이미 상단 아래면 시가)', stop: '종가가 존 하단 -2% 아래로 끝나면', kind: 'D', path: 'retest',
     note: '존 상단에 지정가 매수를 걸어 두는 방식입니다. 예: SK이노베이션 12/14 92,700원.' },
@@ -731,9 +734,10 @@ function methodSVG(m) {
   add('text', { x: 56, y: zt - 3 }, '존 상단'); add('text', { x: 56, y: zb + 11 }, '존 하단');
   const P = { break: [[6, 88], [26, 80], [46, 66], [62, 62], [80, 64], [96, 60], [112, 44], [140, 38], [170, 30], [200, 22], [230, 14]],
     retest: [[6, 88], [26, 80], [46, 66], [62, 62], [86, 40], [110, 30], [134, 42], [152, 54], [176, 40], [204, 28], [234, 16]],
+    enter: [[6, 88], [26, 80], [46, 66], [62, 62], [86, 40], [110, 30], [134, 42], [152, 62], [176, 46], [204, 30], [234, 18]],
     now: [[6, 20], [26, 34], [40, 50], [52, 62], [70, 56], [96, 44], [124, 36], [154, 30], [184, 24], [214, 18], [244, 12]] }[m.path];
   add('polyline', { points: P.map((p) => p.join(',')).join(' '), fill: 'none', stroke: 'var(--fg)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
-  const buy = m.path === 'break' ? [112, 44] : m.path === 'retest' ? [152, 54] : [52, 62];
+  const buy = m.path === 'break' ? [112, 44] : m.path === 'retest' ? [152, 54] : m.path === 'enter' ? [152, 62] : [52, 62];
   const stopY = m.path === 'break' ? zt + 4 : zb + 4;
   add('line', { x1: buy[0], x2: 258, y1: stopY, y2: stopY, stroke: 'var(--bad)', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
   add('text', { x: 256, y: stopY + 11, 'text-anchor': 'end', fill: 'var(--bad)' }, '손절선');
