@@ -102,6 +102,15 @@ tr:hover td { background: var(--panel2); }
 details.more { margin-top: 8px; } details.more summary { cursor: pointer; color: var(--accent); font-size: 13.5px; }
 footer { color: var(--muted); font-size: 12.5px; margin-top: 24px; }
 @media (max-width: 640px) { .guide dl { grid-template-columns: 1fr; } .kpi .v { font-size: 24px; } }
+.methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; margin-top: 10px; }
+.mcard { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--panel2); }
+.mcard h4 { margin: 0 0 2px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.mcard .one { font-size: 13.5px; margin: 0 0 6px; }
+.mcard svg { width: 100%; height: auto; display: block; margin: 4px 0 6px; }
+.mcard svg text { font-size: 10px; fill: var(--muted); font-family: var(--font); }
+.mcard dl { display: grid; grid-template-columns: 64px 1fr; gap: 3px 8px; margin: 0; font-size: 12.5px; }
+.mcard dt { color: var(--muted); } .mcard dd { margin: 0; }
+details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -135,6 +144,7 @@ footer { color: var(--muted); font-size: 12.5px; margin-top: 24px; }
 
     <div class="panel" id="sd-sum">
       <div class="verdict neutral" id="sd-verdict"><div class="ic">=</div><div><h2>불러오는 중…</h2><p></p></div></div>
+      <div class="card"><h2>매수 방식 4가지</h2><div class="muted">모두 같은 수급존 박스(RSI가 30 아래 또는 70 위에 3봉 연달아 머문 봉의 저가~고가)를 쓰고, 언제·얼마에 사는지와 손절선만 다릅니다. 목표는 모두 매수가 +10%, 최대 120거래일 보유입니다. 오른쪽 위 표시는 코스피 일봉 백테스트 판정입니다.</div><div class="methods" data-methods></div></div>
       <div class="kpis">
         <div class="kpi"><div class="l">지금 수급존이 살아 있는 종목</div><div class="v" id="k-sd-stocks">–</div><div class="s" id="k-sd-stocks-s"></div></div>
         <div class="kpi"><div class="l">오늘 매수 신호</div><div class="v" id="k-sd-sig">–</div><div class="s">장 마감 종가 기준 · 실전 기록에 저장</div></div>
@@ -154,7 +164,7 @@ footer { color: var(--muted); font-size: 12.5px; margin-top: 24px; }
         <div class="controls">
           <div class="seg" id="sd-cal-src"><button data-v="bt" aria-pressed="true">백테스트 2025.7~</button><button data-v="live">실전 기록</button></div>
           <label>시장<select id="sd-cal-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label>
-          <label>매수 방식<select id="sd-cal-su"><option value="">전체</option><option>상단 돌파</option><option>수요존 되돌림</option><option>공급존 돌파 후 되돌림</option><option>과매도 확정 즉시</option></select></label>
+          <label>매수 방식<select id="sd-cal-su"><option value="">전체</option><option title="박스 상단 위로 처음 마감한 날 종가에 매수, 손절은 상단 -2%">상단 돌파</option><option title="수요존 위로 올라간 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">수요존 되돌림</option><option title="공급존을 뚫은 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">공급존 돌파 후 되돌림</option><option title="수요존이 생긴 날 종가에 매수, 손절은 하단 -2%">과매도 확정 즉시</option></select></label>
         </div>
         <div class="legend"><span><i style="background:var(--bar)"></i>예측</span><span><i style="background:var(--dot);border-radius:50%"></i>실제 +10% 도달률</span></div>
         <div class="chart" id="sd-cal"></div>
@@ -173,10 +183,11 @@ footer { color: var(--muted); font-size: 12.5px; margin-top: 24px; }
       <div class="card">
         <h2>지금 수급존이 살아 있는 종목</h2>
         <div class="muted">종목당 한 줄(여러 봉·설정에서 잡히면 "존 N개"). 상태가 <b>오늘 매수 신호</b>면 오늘 종가가 매수 자리, <b>돌파 대기</b>면 존 상단 위로 아직 안 올라감, <b>되돌림 대기</b>면 상단을 뚫은 뒤 다시 내려오기를 기다리는 중입니다.</div>
+        <details class="mexp"><summary>매수 방식이 뭔가요? (그림으로 보기)</summary><div class="methods" data-methods></div></details>
         <div class="controls">
           <label>시장<select id="n-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label>
           <label>상태<select id="n-st"><option value="">전체</option><option>오늘 매수 신호</option><option>매수 후 진행 중</option><option>되돌림 대기</option><option>돌파 대기</option></select></label>
-          <label>매수 방식<select id="n-su"><option value="">전체</option><option>상단 돌파</option><option>수요존 되돌림</option><option>공급존 돌파 후 되돌림</option><option>과매도 확정 즉시</option></select></label>
+          <label>매수 방식<select id="n-su"><option value="">전체</option><option title="박스 상단 위로 처음 마감한 날 종가에 매수, 손절은 상단 -2%">상단 돌파</option><option title="수요존 위로 올라간 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">수요존 되돌림</option><option title="공급존을 뚫은 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">공급존 돌파 후 되돌림</option><option title="수요존이 생긴 날 종가에 매수, 손절은 하단 -2%">과매도 확정 즉시</option></select></label>
           <label>봉<select id="n-tf"><option value="">전체</option><option>일봉</option><option>주봉</option><option>월봉</option></select></label>
           <label>정렬<select id="n-sort"><option value="state">상태 순</option><option value="top">존 상단에 가까운 순</option><option value="stop">손절폭 작은 순</option><option value="hit">과거 적중률 높은 순</option></select></label>
           <label>종목<input type="search" id="n-q" placeholder="이름 또는 코드"></label>
@@ -294,12 +305,7 @@ footer { color: var(--muted); font-size: 12.5px; margin-top: 24px; }
         <h2>읽는 법</h2>
         <h3>② 트레이딩뷰 RSI 수급존</h3>
         <p class="muted">트레이딩뷰 공개 스크립트 "RSI Based Automatic Supply and Demand"와 같은 규칙입니다. RSI(7·14·21·28)가 30 아래에 3봉 연달아 머물면 그 3번째 봉의 저가~고가가 <b>수요존</b>, 70 위에 3봉 머물면 <b>공급존</b>이 됩니다. 존은 다음 존이 생길 때까지 이어집니다(차트의 파란 박스). 일봉·주봉·월봉 모두 계산하고, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다.</p>
-        <dl>
-          <dt>상단 돌파</dt><dd>존 상단 위로 처음 마감한 날 종가에 매수. 상단을 방어선으로 보고, 종가가 상단 -2% 아래로 내려가면 손절.</dd>
-          <dt>수요존 되돌림</dt><dd>수요존 위로 올라간 뒤 다시 존 상단까지 내려오면 매수. 존 하단 -2% 아래 마감 시 손절.</dd>
-          <dt>공급존 돌파 후 되돌림</dt><dd>공급존을 뚫고 올라간 뒤 다시 상단까지 내려오면 매수. 존 하단 -2% 아래 마감 시 손절.</dd>
-          <dt>과매도 확정 즉시</dt><dd>수요존이 생긴 날(과매도 3봉 확정) 종가에 매수. 존 하단 -2% 아래 마감 시 손절.</dd>
-        </dl>
+        <div class="methods" data-methods></div>
         <p class="muted">존 하단 -2% 아래로 마감하면 그 존은 깨진 것으로 보고 목록에서 뺍니다. 트레이딩뷰 화면에는 깨진 존도 계속 그려질 수 있습니다.</p>
         <h3>① 일반 RSI 다이버전스</h3>
         <p class="muted">RSI(14) 상승 다이버전스(가격 저점은 낮아지고 RSI 저점은 높아짐)를 트레이딩뷰 기본 지표와 같은 방식(피벗 좌우 5봉, 직전 저점과 비교)으로 찾습니다. 구간 = 두 저점 중 낮은 값 ~ 두 저점 사이 최고가. 주가가 상단 위로 올라갔다가 다시 상단 아래로 들어오면 "구간 진입"입니다. 손절은 하단 -2% 아래 마감.</p>
@@ -627,9 +633,60 @@ function renderBoth() {
     tb.appendChild(tr);
   });
 }
+
+// ---------- buy-method explainer cards ----------
+const METHODS = [
+  { name: '상단 돌파', one: '박스 위로 뚫고 올라가면 바로 산다. 뚫은 상단이 이제 바닥(방어선)이 된다고 본다.',
+    when: '종가가 처음으로 존 상단 위에서 끝난 날', price: '그날 종가', stop: '종가가 존 상단 -2% 아래로 끝나면', kind: 'any', path: 'break',
+    note: '손절선이 가까워(보통 -3~5%) 손실은 작지만 자주 손절됩니다.' },
+  { name: '수요존 되돌림', one: '과매도로 생긴 박스(수요존) 위로 올라간 뒤, 다시 박스 상단까지 내려오면 산다.',
+    when: '존 위로 올라간 뒤, 장중 저가가 존 상단에 닿은 날', price: '존 상단 가격 (시가가 이미 상단 아래면 시가)', stop: '종가가 존 하단 -2% 아래로 끝나면', kind: 'D', path: 'retest',
+    note: '존 상단에 지정가 매수를 걸어 두는 방식입니다. 예: SK이노베이션 12/14 92,700원.' },
+  { name: '공급존 돌파 후 되돌림', one: '과매수로 생긴 박스(공급존)를 뚫고 올라간 뒤, 다시 박스 상단까지 내려오면 산다.',
+    when: '공급존 위로 올라간 뒤, 장중 저가가 존 상단에 닿은 날', price: '존 상단 가격 (시가가 이미 상단 아래면 시가)', stop: '종가가 존 하단 -2% 아래로 끝나면', kind: 'S', path: 'retest',
+    note: '강하게 오르던 종목이 눌림을 줄 때 사는 방식입니다.' },
+  { name: '과매도 확정 즉시', one: 'RSI가 30 아래에 3봉 머물러 수요존이 생기는 바로 그날 산다(바닥 잡기).',
+    when: '수요존이 생긴 날 (과매도 3봉째)', price: '그날 종가', stop: '종가가 존 하단 -2% 아래로 끝나면', kind: 'D', path: 'now',
+    note: '떨어지는 중에 사는 방식이라 손절이 잦습니다.' },
+];
+function methodSVG(m) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 260 110');
+  const add = (tag, a, text) => { const e = document.createElementNS(ns, tag); Object.entries(a).forEach(([k, v]) => e.setAttribute(k, v)); if (text) e.textContent = text; svg.appendChild(e); return e; };
+  const zb = 70, zt = 54;   // zone bottom / top (y)
+  add('rect', { x: 52, y: zt, width: 200, height: zb - zt, fill: 'var(--accent-soft)', stroke: 'var(--accent)', 'stroke-dasharray': '3 2' });
+  add('text', { x: 56, y: zt - 3 }, '존 상단'); add('text', { x: 56, y: zb + 11 }, '존 하단');
+  const P = { break: [[6, 88], [26, 80], [46, 66], [62, 62], [80, 64], [96, 60], [112, 44], [140, 38], [170, 30], [200, 22], [230, 14]],
+    retest: [[6, 88], [26, 80], [46, 66], [62, 62], [86, 40], [110, 30], [134, 42], [152, 54], [176, 40], [204, 28], [234, 16]],
+    now: [[6, 20], [26, 34], [40, 50], [52, 62], [70, 56], [96, 44], [124, 36], [154, 30], [184, 24], [214, 18], [244, 12]] }[m.path];
+  add('polyline', { points: P.map((p) => p.join(',')).join(' '), fill: 'none', stroke: 'var(--fg)', 'stroke-width': 2, 'stroke-linejoin': 'round' });
+  const buy = m.path === 'break' ? [112, 44] : m.path === 'retest' ? [152, 54] : [52, 62];
+  const stopY = m.path === 'break' ? zt + 4 : zb + 4;
+  add('line', { x1: buy[0], x2: 258, y1: stopY, y2: stopY, stroke: 'var(--bad)', 'stroke-width': 1.5, 'stroke-dasharray': '4 3' });
+  add('text', { x: 256, y: stopY + 11, 'text-anchor': 'end', fill: 'var(--bad)' }, '손절선');
+  add('circle', { cx: buy[0], cy: buy[1], r: 6, fill: 'var(--warn)', stroke: 'var(--panel)', 'stroke-width': 2 });
+  add('text', { x: buy[0] - 8, y: buy[1] - 9, 'text-anchor': 'end', fill: 'var(--warn)', 'font-weight': 700 }, '매수');
+  add('text', { x: 130, y: 104, 'text-anchor': 'middle' }, m.kind === 'S' ? '공급존 (RSI 70 위 3봉)' : m.kind === 'D' ? '수요존 (RSI 30 아래 3봉)' : '수요존·공급존 모두');
+  return svg;
+}
+function renderMethods() {
+  const bt = D.sdBt || [];
+  document.querySelectorAll('[data-methods]').forEach((box) => {
+    if (box.dataset.done) return; box.dataset.done = '1';
+    METHODS.forEach((m) => {
+      const c = el('div', 'mcard'), h = el('h4', '', m.name);
+      const d = bt.find((x) => x.market === '코스피' && x.setup === m.name && x.tf === '일봉' && x.setting === '합산');
+      if (d) { const p = verdictPill(d.verdict2); p.title = `코스피 일봉 백테스트: +10% 도달 ${fmtP(d.hit)}, 매매당 ${sgn(d.ret, 2)}`; h.appendChild(p); }
+      c.appendChild(h); c.appendChild(el('p', 'one', m.one)); c.appendChild(methodSVG(m));
+      const dl = el('dl'); [['언제', m.when], ['얼마에', m.price], ['손절', m.stop], ['특징', m.note]].forEach(([k, v]) => { dl.appendChild(el('dt', '', k)); dl.appendChild(el('dd', '', v)); });
+      c.appendChild(dl); box.appendChild(c);
+    });
+  });
+}
+
 // ---------- render ----------
 function renderAll() {
   if (!D._ready) return;
+  renderMethods();
   const on = (id) => $(id) && $(id).classList.contains('on') && $(id).closest('.main-panel').style.display !== 'none';
   const sig = new Set(sdCur().filter((d) => d.state === '오늘 매수 신호').map((d) => d.market + d.code)).size;
   $('cnt-sd-today').textContent = sig;
