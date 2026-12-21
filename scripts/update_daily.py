@@ -1,0 +1,25 @@
+"""Daily update (run after the close, e.g. 07:43 KST Tue-Sat): recompute both trackers and write the site's data files.
+  python scripts/update_daily.py
+Reads the running logs from data/log.json and data/sd_log.json, writes new data/*.json, and refuses to write if a check fails."""
+import json, os, subprocess, sys, datetime as dt, shutil, tempfile
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+D = os.path.join(ROOT, 'data')
+out = tempfile.mkdtemp()
+subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'tracker_daily.py'), '--out', out,
+                '--log', os.path.join(D, 'log.json'), '--sdlog', os.path.join(D, 'sd_log.json')], check=True)
+s = json.load(open(os.path.join(out, 'summary.json')))
+today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
+def n(p): return len(json.load(open(p))['rows'])
+bad = []
+for k in ('asof_kr', 'asof_us'):
+    if (today - dt.date.fromisoformat(s[k])).days > 5: bad.append(f'{k} {s[k]} is old')
+if s['in_zone'] <= 0 or s['sd_stocks'] <= 0: bad.append('no zones found')
+if s['kr_stocks'] < 700 or s['us_stocks'] < 450: bad.append(f"too few stocks kr {s['kr_stocks']} us {s['us_stocks']}")
+if n(os.path.join(out, 'log.json')) < n(os.path.join(D, 'log.json')): bad.append('log got shorter')
+if n(os.path.join(out, 'sd_log.json')) < n(os.path.join(D, 'sd_log.json')): bad.append('sd_log got shorter')
+if bad:
+    print('NOT UPDATED:', '; '.join(bad)); sys.exit(1)
+for src, dst in [('current.json', 'current.json'), ('log.json', 'log.json'), ('summary_rows.json', 'summary.json'),
+                 ('calibration_live.json', 'calibration_live.json'), ('sd_current.json', 'sd_current.json'), ('sd_log.json', 'sd_log.json')]:
+    shutil.copy(os.path.join(out, src), os.path.join(D, dst))
+print(json.dumps(s, ensure_ascii=False))

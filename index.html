@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSI 다이버전스 존 트래커</title>
+<style>
+:root {
+  --font-anthropic-sans: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-anthropic-serif: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", Georgia, serif;
+  --color-bg: #f7f6f3; --color-panel: #ffffff; --color-fg: #1f1e1c; --color-fg-muted: #6b6962; --color-border-line: #e4e1da;
+  --color-ok: #2f7d4f; --color-bad: #c2412d; --color-warn: #b7791f; --color-accent: #2f5fb3;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 16px; --cds-gap-lg: 24px;
+  --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 20px; --cds-radius: 10px;
+  --cds-font-size-caption: 12.5px; --cds-font-size-body: 14.5px; --cds-font-size-heading: 17px; --cds-font-size-title: 28px;
+  --cds-font-weight-medium: 600; --cds-text-secondary: #6b6962; --cds-chart-grid: #ebe8e1; --cds-chart-reference: #b8b4aa;
+  --cds-surface-popover: #ffffff; --cds-border: #e4e1da; --cds-shadow-popover: 0 6px 20px rgba(0,0,0,.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --color-bg: #191918; --color-panel: #232321; --color-fg: #ecebe7; --color-fg-muted: #a3a19a; --color-border-line: #3a3936;
+    --color-ok: #5cb87f; --color-bad: #ee6b55; --color-warn: #e0a64b; --color-accent: #7aa2f7; --cds-text-secondary: #a3a19a;
+    --cds-chart-grid: #34332f; --cds-chart-reference: #6e6c66; --cds-surface-popover: #2b2b29; --cds-border: #3a3936; }
+}
+html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); }
+body { padding: 24px; max-width: 1400px; margin: 0 auto; box-sizing: border-box; }
+select.dash-select { font: inherit; font-size: var(--cds-font-size-body); padding: 6px 8px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-panel); color: var(--color-fg); }
+.tk .tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+.dash-skeleton { color: var(--color-fg-muted); }
+.site-foot { margin-top: 24px; font-size: 12px; color: var(--color-fg-muted); }
+</style>
+<script src="d3.min.js"></script>
+<script>
+// Stand-in for the dashboard runtime: loads data/*.json and redraws every mark when a file arrives.
+window.dash = (() => {
+  const FILES = { current: 'data/current.json', log: 'data/log.json', summary: 'data/summary.json', calib_live: 'data/calibration_live.json', calib_bt: 'data/calibration_bt.json', backtest: 'data/backtest.json', validation: 'data/validation.json', sd_current: 'data/sd_current.json', sd_log: 'data/sd_log.json', sd_intraday: 'data/sd_intraday.json', sd_bt: 'data/sd_bt.json', sd_calib_bt: 'data/sd_calib_bt.json' };
+  const store = {}, draws = {}, calcs = {};
+  const colors = ['#2f5fb3', '#c2412d', '#2f7d4f', '#b7791f', '#7a4fb3'];
+  const run = (n) => { const f = draws[n]; if (!f) return; document.querySelectorAll('[data-draw="' + n + '"]').forEach((el) => { try { f(el); } catch (e) { console.error(n, e); } }); };
+  const redrawAll = () => Object.keys(draws).forEach(run);
+  const data = (n) => {
+    if (calcs[n]) {
+      const ins = calcs[n].inputs.map(data);
+      if (ins.some((x) => x.status === 'error')) return { status: 'error', data: [] };
+      if (ins.some((x) => x.status !== 'ok')) return { status: 'loading', data: [] };
+      try { return { status: 'ok', data: calcs[n].fn(...ins.map((x) => x.data)) }; } catch (e) { return { status: 'error', data: [] }; }
+    }
+    return store[n] || { status: 'loading', data: [] };
+  };
+  Object.entries(FILES).forEach(([n, url]) => {
+    fetch(url, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((j) => { store[n] = { status: 'ok', data: Array.isArray(j) ? j : (j.rows || []) }; redrawAll(); })
+      .catch(() => { store[n] = { status: 'error', data: [] }; redrawAll(); });
+  });
+  return { colors, data, calc: (n, cfg) => { calcs[n] = cfg; }, draw: (n, f) => { if (f) draws[n] = f; run(n); } };
+})();
+</script>
+</head>
+<body>
+<style>
+.tk { font-family: var(--font-anthropic-sans); color: var(--color-fg); display: flex; flex-direction: column; gap: var(--cds-gap-lg); }
+.tk h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.tk h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.tk .eyebrow { font-size: var(--cds-font-size-caption); letter-spacing: .08em; color: var(--color-fg-muted); text-transform: uppercase; margin: 0 0 var(--cds-gap-xs); }
+.tk .lead { font-size: var(--cds-font-size-body); line-height: 1.6; margin: var(--cds-gap-sm) 0 0; }
+.tk .muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.5; margin: 0; }
+.tk .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+.tk .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cds-gap-md); }
+.tk .tile .lab { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.tk .tile .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; display: block; margin: var(--cds-gap-xs) 0; }
+.tk .tile .sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.tk .controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: end; }
+.tk .controls label { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.tk .controls input[type=text] { font: inherit; font-size: var(--cds-font-size-body); padding: 6px 8px; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); background: var(--color-bg); color: var(--color-fg); min-width: 140px; }
+.tk .check { flex-direction: row !important; align-items: center; gap: 6px !important; padding-bottom: 6px; }
+.tk .tw { overflow: auto; max-height: 620px; }
+.tk table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.tk th, .tk td { padding: 7px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+.tk th { position: sticky; top: 0; background: var(--color-panel); color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); z-index: 1; }
+.tk th:nth-child(-n+4), .tk td:nth-child(-n+4) { text-align: left; }
+.tk td.nm { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-body); }
+.tk .pill { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--color-border-line); color: var(--color-fg-muted); }
+.tk .pill.new { border-color: var(--color-warn); color: var(--color-warn); }
+.tk .ok { color: var(--color-ok); } .tk .bad { color: var(--color-bad); }
+.tk .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-md); }
+.tk .chartbox { position: relative; min-height: 260px; }
+.tk .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm); font-size: var(--cds-font-size-caption); line-height: 1.5; z-index: 3; }
+.tk .tick text, .tk .lbl { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+.tk .legend { display: flex; gap: var(--cds-gap-md); flex-wrap: wrap; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0; }
+.tk .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.tk .newlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--cds-gap-sm); }
+.tk .nc { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); background: var(--color-bg); }
+.tk .nc .t { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-body); }
+.tk .nc .m { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin-top: 2px; }
+.tk .nc .row { display: flex; justify-content: space-between; font-size: var(--cds-font-size-caption); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tk details { line-height: 1.7; font-size: var(--cds-font-size-body); }
+.tk details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+.tk .warnbox { border-left: 3px solid var(--color-warn); padding: var(--cds-pad-sm) var(--cds-pad-md); background: var(--color-bg); font-size: var(--cds-font-size-caption); line-height: 1.6; }
+.tk .views { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); }
+.tk .vbtn { font: inherit; font-size: var(--cds-font-size-caption); text-align: left; cursor: pointer; padding: 8px 12px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); line-height: 1.4; }
+.tk .vbtn small { display: block; color: var(--color-fg-muted); font-size: 11px; }
+.tk .vbtn[aria-pressed="true"] { border-color: var(--color-accent, var(--color-fg)); box-shadow: inset 0 0 0 1px var(--color-accent, var(--color-fg)); font-weight: var(--cds-font-weight-medium); }
+.tk .pill.x { border-color: var(--color-ok); color: var(--color-ok); margin-left: 4px; }
+.tk .tabsbar { position: sticky; top: 0; z-index: 5; background: var(--color-bg); padding: var(--cds-gap-sm) 0; border-bottom: 1px solid var(--color-border-line); display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+.tk .tabsbar .vbtn { border-radius: var(--cds-radius) var(--cds-radius) 0 0; border-bottom-width: 3px; }
+.tk .tabsbar .vbtn[aria-pressed="true"] { border-bottom-color: var(--color-accent, var(--color-fg)); background: var(--color-panel); box-shadow: none; }
+.tk .subtabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tk .stab { font: inherit; font-size: var(--cds-font-size-body); cursor: pointer; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg-muted); }
+.tk .stab[aria-selected="true"] { background: var(--color-fg); color: var(--color-bg); border-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.tk .subtabs:empty { display: none; }
+</style>
+
+<div class="tk">
+  <header id="top">
+    <p class="eyebrow">RSI Divergence Zone Tracker</p>
+    <h1>RSI 다이버전스 존 트래커</h1>
+    <p class="lead" data-read lang="ko">코스피 <b data-draw="s-kr" data-source="summary" data-field="asof_kr" data-row="0">—</b> · 미국 <b data-draw="s-us" data-source="summary" data-field="asof_us" data-row="0">—</b> 종가 기준입니다.</p>
+    <p class="muted">매 영업일 아침 자동 갱신 · 마지막 실행 <span data-draw="s-run" data-source="summary" data-field="run_at" data-row="0">—</span></p>
+  </header>
+
+  <nav id="viewbar" class="tabsbar" aria-label="보는 기준">
+    <div class="views" role="tablist">
+      <button type="button" class="vbtn" role="tab" data-view="std" aria-pressed="true">① 일반 RSI 다이버전스<small>트레이딩뷰 기본 RSI 다이버전스와 같은 설정</small></button>
+      <button type="button" class="vbtn" role="tab" data-view="sd">② 트레이딩뷰 RSI 수급존<small>RSI Based Automatic Supply and Demand 스크립트</small></button>
+      <button type="button" class="vbtn" role="tab" data-view="both">③ 두 지표 함께<small>①과 ②에 동시에 잡힌 종목</small></button>
+    </div>
+    <div class="subtabs" role="tablist" aria-label="세부 화면" id="subtabs"></div>
+    <p class="muted" data-draw="v-note">—</p>
+  </nav>
+
+  <section class="tiles" id="kpis">
+    <div class="card tile" id="t-stocks" data-embeddable><div class="lab">① 다이버전스 구간 안 종목</div><span class="big" data-draw="k-stocks" data-source="current">—</span><div class="sub">구간 수 <span data-draw="k-zones" data-source="current">—</span>개 (봉별로 따로 셈)</div></div>
+    <div class="card tile" id="t-new" data-embeddable><div class="lab">① 오늘 새로 진입</div><span class="big" data-draw="k-new" data-source="current">—</span><div class="sub">오늘부터 실시간 기록에 쌓임</div></div>
+    <div class="card tile" id="t-sd" data-embeddable><div class="lab">② 수급존 안 종목</div><span class="big" data-draw="k-sd" data-source="summary" data-field="sd_stocks" data-row="0">—</span><div class="sub">존 수 <span data-draw="k-sdz">—</span>개 (봉·설정별로 따로 셈)</div></div>
+    <div class="card tile" id="t-sdnew" data-embeddable><div class="lab">② 오늘 매수 신호</div><span class="big" data-draw="k-sdsig" data-source="summary" data-field="sd_signal_stocks" data-row="0">—</span><div class="sub">오늘부터 실시간 기록에 쌓임</div></div>
+    <div class="card tile" id="t-sdlive" data-embeddable><div class="lab">실시간 기록</div><span class="big" data-draw="v-n">—</span><div class="sub">진행 중 <span data-draw="v-open">—</span> · 결과 확정 <span data-draw="v-closed">—</span></div></div>
+    <div class="card tile" id="t-sdlhit" data-embeddable><div class="lab">실시간 +10% 적중률</div><span class="big" data-draw="v-hit">—</span><div class="sub">예측 평균 <span data-draw="v-exp">—</span></div></div>
+    <div class="card tile" id="t-sdbt" data-embeddable><div class="lab">백테스트 적중률 (2025.7~)</div><span class="big" data-draw="k-sbhit">—</span><div class="sub">예측 평균 <span data-draw="k-sbpred">—</span> · 매매당 평균 <span data-draw="k-sbret">—</span></div></div>
+    <div class="card tile" id="t-live" data-embeddable><div class="lab">실시간 기록</div><span class="big" data-draw="k-live" data-source="livestats" data-field="total" data-row="0">—</span><div class="sub">진행 중 <span data-draw="k-open" data-source="livestats" data-field="open" data-row="0">—</span> · 결과 확정 <span data-draw="k-closed" data-source="livestats" data-field="closed" data-row="0">—</span></div></div>
+    <div class="card tile" id="t-livehit" data-embeddable><div class="lab">실시간 +10% 적중률</div><span class="big" data-draw="k-lhit" data-source="livestats" data-field="hit" data-row="0">—</span><div class="sub">예측 평균 <span data-draw="k-lpred" data-source="livestats" data-field="pred" data-row="0">—</span></div></div>
+    <div class="card tile" id="t-bt" data-embeddable><div class="lab">백테스트 적중률 (2025.7~)</div><span class="big" data-draw="k-bhit" data-source="btstats" data-field="hit" data-row="0">—</span><div class="sub">예측 평균 <span data-draw="k-bpred" data-source="btstats" data-field="pred" data-row="0">—</span> · 매매당 평균 <span data-draw="k-bret" data-source="btstats" data-field="ret" data-row="0">—</span></div></div>
+  </section>
+
+
+  <section class="card" id="overlap" data-embeddable>
+    <p class="eyebrow">Overlap</p>
+    <h2>일반 다이버전스 구간과 RSI 수급존에 동시에 있는 종목</h2>
+    <p class="muted">두 지표가 같은 종목을 동시에 잡은 경우입니다. 다이버전스 쪽은 현재가 바로 아래의 가장 가까운 구간, 수급존 쪽은 오늘 매수 신호 → 매수 후 진행 중 → 되돌림 대기 → 돌파 대기 순으로 대표를 골랐습니다. 두 지표가 겹친다고 성과가 더 좋다는 검증은 아직 하지 않았습니다.</p>
+    <div class="controls" style="margin-top: var(--cds-gap-md)">
+      <label>시장<select class="dash-select" id="o-mk" aria-label="시장"><option value="">전체</option><option value="코스피">코스피</option><option value="미국 S&amp;P500">미국 S&amp;P500</option></select></label>
+      <label>수급존 상태<select class="dash-select" id="o-st" aria-label="수급존 상태"><option value="">전체</option><option value="오늘 매수 신호">오늘 매수 신호</option><option value="되돌림 대기">되돌림 대기</option><option value="돌파 대기">돌파 대기</option><option value="매수 후 진행 중">매수 후 진행 중</option></select></label>
+      <label>종목 검색<input type="text" id="o-q" placeholder="이름 또는 코드" aria-label="종목 검색"></label>
+      <label class="check"><input type="checkbox" id="o-good"> 수급존은 통한 방식만</label>
+    </div>
+    <p class="muted" style="margin-top: var(--cds-gap-sm)"><span data-draw="o-count">—</span></p>
+    <div class="tw" style="margin-top: var(--cds-gap-sm)">
+      <table id="overlap-table">
+        <thead><tr>
+          <th>종목</th><th>시장</th><th>다이버전스</th><th>수급존</th><th>현재가</th>
+          <th>다이버전스 구간</th><th>+10% 확률 (모델)</th><th>수급존 상태</th><th>수급존 존</th><th>상단까지</th><th>수급존 과거 매매당</th><th>같은 날 통제 대비</th>
+        </tr></thead>
+        <tbody data-draw="orows" data-source="current sd_current"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="record" data-embeddable>
+    <p class="eyebrow">Track record</p>
+    <h2>① 일반 RSI 다이버전스, 얼마나 맞나: 예측 확률 구간별 실제 +10% 도달률</h2>
+    <p class="muted" data-read lang="ko">막대가 예측 확률, 점이 실제 결과입니다. 점이 막대 끝에 가까울수록 확률이 잘 맞은 것입니다. 실시간 기록은 오늘부터 쌓이며 결과가 나오는 데 보통 수일~수개월이 걸립니다.</p>
+    <div class="controls" style="margin-top: var(--cds-gap-sm)">
+      <label>기록<select class="dash-select" id="f-src" aria-label="기록"><option value="bt">백테스트 (2025.7~, 같은 규칙으로 되짚음)</option><option value="live">실시간 (오늘부터)</option></select></label>
+    </div>
+    <div class="legend"><span><span class="sw" data-draw="sw-a"></span>예측 확률</span><span><span class="sw" data-draw="sw-b" style="border-radius: 50%"></span>실제 +10% 도달률</span></div>
+    <div class="chartbox" data-draw="calchart" data-source="calib_bt calib_live"></div>
+  </section>
+
+  <section class="card" id="model" data-embeddable>
+    <p class="eyebrow">Model check</p>
+    <h2>예측 모델 검증 (학습에 쓰지 않은 2025.1~2026.6 데이터)</h2>
+    <div class="grid2" style="margin-top: var(--cds-gap-md)">
+      <div>
+        <p class="muted" style="margin-bottom: var(--cds-gap-sm)">예측 확률 구간별: 예측 vs 실제 +10% 도달률</p>
+        <div class="chartbox" data-draw="valchart" data-source="validation"></div>
+      </div>
+      <div>
+        <p class="muted" style="margin-bottom: var(--cds-gap-sm)">여유(예측 확률 − 본전 확률)별 실제 결과</p>
+        <div class="tw" style="max-height: none">
+          <table data-source="validation" data-row-key="id" id="edge-table">
+            <thead><tr><th data-field="label">여유 구간</th><th data-field="n">구간-날짜 수</th><th data-field="actual">실제 +10% 도달</th><th data-field="ret">평균 결과 손익</th></tr></thead>
+            <tbody data-draw="edgerows"></tbody>
+          </table>
+        </div>
+        <div class="warnbox" style="margin-top: var(--cds-gap-md)" data-read lang="ko">
+          모델은 <b>+10%에 먼저 닿을 확률</b>은 잘 맞힙니다(예측과 실제가 거의 같음). 하지만 그 확률은 대부분 <b>손절폭이 넓을수록 높아지는</b> 구조라, 확률이 높다고 수익이 큰 것은 아닙니다. 위 표처럼 여유가 큰 종목일수록 실제 결과 손익은 오히려 낮았습니다. 확률은 "이 손절선이면 이 정도 확률로 목표에 닿는다"는 정보로만 쓰고, 종목 고르기 점수로 쓰지 마세요.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="zones" data-embeddable>
+    <p class="eyebrow">Screener</p>
+    <h2>지금 다이버전스 구간 안에 있는 종목</h2>
+    <p class="muted" data-read lang="ko">구간 = 상승 다이버전스의 두 저점 중 낮은 값(하단)부터 두 저점 사이 최고가(상단)까지. 주가가 상단 위로 올라갔다가 다시 상단 아래로 들어온 종목입니다. 손절가는 하단 -2%, 목표가는 현재가 +10%입니다.</p>
+    <div class="controls" style="margin-top: var(--cds-gap-md)">
+      <label>시장<select class="dash-select" id="f-mk" aria-label="시장"><option value="">전체</option><option value="코스피">코스피</option><option value="미국 S&amp;P500">미국 S&amp;P500</option></select></label>
+      <label style="display:none">설정<select class="dash-select" id="f-spec" aria-label="설정"><option value="표준" selected>표준</option></select></label>
+      <label>봉<select class="dash-select" id="f-tf" aria-label="봉"><option value="">전체</option><option value="일봉">일봉</option><option value="주봉">주봉</option><option value="월봉">월봉</option></select></label>
+      <label>구간 내 위치<select class="dash-select" id="f-pos" aria-label="구간 내 위치"><option value="">전체</option><option value="하단 절반">하단 절반</option><option value="상단 절반">상단 절반</option></select></label>
+      <label>정렬<select class="dash-select" id="f-sort" aria-label="정렬"><option value="p">+10% 확률 높은 순</option><option value="stop">손절폭 작은 순</option><option value="pos">하단에 가까운 순</option><option value="new">최근 진입 순</option><option value="ntf">겹친 주기 많은 순</option></select></label>
+      <label>종목 검색<input type="text" id="f-q" placeholder="이름 또는 코드" aria-label="종목 검색"></label>
+      <label class="check"><input type="checkbox" id="f-new"> 오늘 진입만</label>
+      <label class="check"><input type="checkbox" id="f-all"> 구간별로 모두 보기</label>
+    </div>
+    <p class="muted" style="margin-top: var(--cds-gap-sm)"><span data-draw="z-count">—</span></p>
+    <div class="tw" style="margin-top: var(--cds-gap-sm)">
+      <table data-source="current" data-row-key="id" id="zone-table">
+        <thead><tr>
+          <th data-field="name">종목</th><th data-field="market">시장</th><th data-field="tf">봉</th><th data-field="spec">설정</th>
+          <th data-field="entry_date">구간 진입일</th><th data-field="close">현재가</th><th data-field="zone_bottom">구간 하단</th><th data-field="zone_top">구간 상단</th>
+          <th data-field="pos">구간 내 위치</th><th data-field="stop">손절가</th><th data-field="stop_dist">손절까지</th><th data-field="target">목표가(+10%)</th>
+          <th data-field="p">+10% 확률 (모델)</th><th data-field="breakeven">본전 확률</th><th data-field="base_hit">과거 같은 조건</th><th data-field="n_tf">겹친 주기</th>
+        </tr></thead>
+        <tbody data-draw="zrows"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top: var(--cds-gap-sm)">기본은 종목당 한 줄입니다. 여러 봉에서 다이버전스가 생겼거나 여러 번 생겨 구간이 겹치면 "구간 N개" 표시가 붙고(마우스를 올리면 구간 목록), 현재가 바로 아래의 가장 가까운 구간을 대표로 보여줍니다. "구간별로 모두 보기"를 켜면 구간마다 한 줄씩 나옵니다. +10% 확률 = 지금 종가에 샀을 때 120거래일 안에 손절가보다 먼저 +10%에 닿을 확률(모델). 본전 확률 = 손절폭과 +10% 목표로 손익이 0이 되는 승률. 과거 같은 조건 = 같은 시장·봉·위치(하단/상단 절반)의 과거 적중률.</p>
+  </section>
+
+  <section class="card" id="sdrecord" data-embeddable>
+    <p class="eyebrow">Track record</p>
+    <h2>② 트레이딩뷰 RSI 수급존, 얼마나 맞나: 예측 확률 구간별 실제 +10% 도달률</h2>
+    <p class="muted" data-read lang="ko">막대가 예측 확률, 점이 실제 결과입니다. 점이 막대 끝에 가까울수록 확률이 잘 맞은 것입니다. 수급존에는 따로 모델이 없어서, 예측 확률은 같은 시장·매수 방식·봉·RSI 설정의 과거 +10% 도달률입니다. 백테스트는 2025년 6월까지의 비율로 2025년 7월 이후 매매를 채점했습니다(미래 데이터 사용 없음). 실시간 기록은 2026년 12월 18일부터 쌓이며 결과가 나오는 데 보통 수일~수개월이 걸립니다.</p>
+    <div class="controls" style="margin-top: var(--cds-gap-sm)">
+      <label>기록<select class="dash-select" id="s-src" aria-label="기록"><option value="bt">백테스트 (2025.7~, 같은 규칙으로 되짚음)</option><option value="live">실시간 (2026.12.18부터)</option></select></label>
+      <label>시장<select class="dash-select" id="s-mk" aria-label="시장"><option value="">전체</option><option value="코스피">코스피</option><option value="미국 S&amp;P500">미국 S&amp;P500</option></select></label>
+    </div>
+    <div class="legend"><span><span class="sw" data-draw="sw-a"></span>예측 확률</span><span><span class="sw" data-draw="sw-b" style="border-radius: 50%"></span>실제 +10% 도달률</span></div>
+    <div class="chartbox" data-draw="sdcalchart" data-source="sd_calib_bt sd_log"></div>
+  </section>
+
+  <section class="card" id="sdtoday" data-embeddable>
+    <p class="eyebrow">New today</p>
+    <h2>오늘 수급존 매수 신호가 뜬 종목</h2>
+    <p class="muted">이 종목들은 오늘 날짜의 매수가와 함께 실시간 기록에 저장되고, 이후 +10% 도달·손절 결과가 매일 갱신됩니다.</p>
+    <div class="newlist" style="margin-top: var(--cds-gap-md)" data-draw="sdcards" data-source="sd_current"></div>
+  </section>
+
+  <section class="card" id="sdvalid" data-embeddable>
+    <p class="eyebrow">Validation · RSI Supply / Demand</p>
+    <h2>매수 방식·봉별로 보기: 과거 성적과 실전 기록</h2>
+    <p class="muted" data-read lang="ko">두 가지로 검증합니다. <b>과거(백테스트)</b>: 코스피 2014.9~·미국 2000~ 전 종목에 같은 규칙을 적용한 결과입니다. <b>실전 기록</b>: 2026년 12월 18일부터 장 마감 확정 종가로 뜬 신호를 그대로 저장하고 +10% 도달·손절을 매일 채점합니다. 실전 기록의 +10% 도달률이 같은 신호들의 과거 도달률(기대치)과 비슷하면 지표가 지금도 과거처럼 작동하는 것이고, 한참 낮으면 과거 결과를 믿기 어렵다는 뜻입니다. 결과가 나오기까지 보통 며칠~몇 달 걸립니다.</p>
+    <div class="controls" style="margin-top: var(--cds-gap-md)">
+      <label>시장<select class="dash-select" id="v-mk" aria-label="시장"><option value="코스피">코스피</option><option value="미국 S&amp;P500">미국 S&amp;P500</option></select></label>
+      <label>RSI 설정<select class="dash-select" id="v-set" aria-label="RSI 설정"><option value="합산">4개 설정 합산</option><option value="RSI 7·3봉">RSI 7·3봉</option><option value="RSI 14·3봉">RSI 14·3봉 (기본값)</option><option value="RSI 21·5봉">RSI 21·5봉</option><option value="RSI 28·3봉">RSI 28·3봉</option></select></label>
+    </div>
+    <div class="tw" style="margin-top: var(--cds-gap-sm)">
+      <table id="sdvalid-table">
+        <thead><tr>
+          <th>매수 방식</th><th>봉</th><th>과거 매매 수</th><th>과거 +10% 도달</th><th>본전 승률</th><th>과거 매매당 수익</th><th>같은 날 통제 대비</th>
+          <th>실전 신호</th><th>실전 확정</th><th>실전 +10% 도달</th><th>실전 평균 손익</th>
+        </tr></thead>
+        <tbody data-draw="vrows" data-source="sd_bt sd_log"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top: var(--cds-gap-sm)">본전 승률 = 그 손절폭과 +10% 목표에서 손익이 0이 되는 승률. 과거 +10% 도달이 본전 승률보다 높아야 남는 방식입니다. "같은 날 통제 대비"는 같은 날 다른 종목을 같은 손절폭으로 샀을 때보다 확실히 나았는지(나음)입니다. 과거 수치는 비용 차감 후, 실전 손익은 비용 차감 전입니다.</p>
+  </section>
+
+  <section class="card" id="sdintra" data-embeddable>
+    <p class="eyebrow">Intraday · provisional</p>
+    <h2>장중 신호 (잠정) · 트레이딩뷰 RSI 수급존</h2>
+    <p class="muted" data-read lang="ko">평일 10시~15시 매시 7분쯤 코스피 장중 시세로 다시 계산합니다(한 번에 5분 안팎 걸림). <b>되돌림 매수</b> 신호는 오늘 장중 저가가 존 상단에 닿았다는 뜻이고, 종가가 손절가 아래로 끝나면 무효입니다. <b>과매도 확정 즉시</b>는 오늘 봉이 끝나지 않아 종가에 따라 사라질 수 있습니다. 여기 신호는 검증 기록에 넣지 않습니다. 검증 기록은 장 마감 뒤 확정 종가로만 쌓습니다. <span data-draw="i-when">—</span></p>
+    <div class="controls" style="margin-top: var(--cds-gap-sm)">
+      <label class="check"><input type="checkbox" id="i-good" checked> 백테스트에서 통한 방식만</label>
+      <label class="check"><input type="checkbox" id="i-gone"> 사라진 신호도 보기</label>
+    </div>
+    <div class="tw" style="margin-top: var(--cds-gap-sm); max-height: 420px">
+      <table data-source="sd_intraday" data-row-key="id" id="intra-table">
+        <thead><tr>
+          <th data-field="name">종목</th><th data-field="tf">봉</th><th data-field="setting">설정</th><th data-field="setup">매수 방식</th>
+          <th data-field="first_seen">처음 잡힌 시각</th><th data-field="entry">매수 기준가</th><th data-field="close">마지막 확인가</th><th data-field="stop">손절가</th><th data-field="stop_dist">손절폭</th>
+          <th data-field="bt_hit">과거 +10% 도달</th><th data-field="bt_verdict_all">같은 날 통제 대비</th><th data-field="state">상태</th>
+        </tr></thead>
+        <tbody data-draw="irows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="sdboard" data-embeddable>
+    <p class="eyebrow">Screener · RSI Supply / Demand</p>
+    <h2>RSI 수급존 보드</h2>
+    <p class="muted" data-read lang="ko">TradingView "RSI Based Automatic Supply and Demand" 규칙입니다. RSI(7·14·21·28)가 30 아래에 3·3·5·3봉 연달아 머문 봉의 저가~고가 = <b>수요존</b>, 70 위 = <b>공급존</b>이고 다음 존이 생기면 바뀝니다. 매수 방식: <b>수요존 되돌림</b>(존 위로 올라간 뒤 상단까지 내려오면), <b>공급존 돌파 후 되돌림</b>(공급존을 뚫은 뒤 상단까지 내려오면), <b>과매도 확정 즉시</b>(수요존이 생긴 날 종가). 손절은 존 하단 -2% 아래 종가, 목표 +10%, 최대 120거래일입니다.</p>
+    <div class="controls" style="margin-top: var(--cds-gap-md)">
+      <label>시장<select class="dash-select" id="g-mk" aria-label="시장"><option value="">전체</option><option value="코스피">코스피</option><option value="미국 S&amp;P500">미국 S&amp;P500</option></select></label>
+      <label>상태<select class="dash-select" id="g-st" aria-label="상태"><option value="">전체</option><option value="오늘 매수 신호">오늘 매수 신호</option><option value="되돌림 대기">되돌림 대기 (상단까지 내려오면 매수)</option><option value="돌파 대기">돌파 대기 (아직 존 위로 안 감)</option><option value="매수 후 진행 중">매수 후 진행 중</option></select></label>
+      <label>매수 방식<select class="dash-select" id="g-su" aria-label="매수 방식"><option value="">전체</option><option value="수요존 되돌림">수요존 되돌림</option><option value="공급존 돌파 후 되돌림">공급존 돌파 후 되돌림</option><option value="과매도 확정 즉시">과매도 확정 즉시</option></select></label>
+      <label>봉<select class="dash-select" id="g-tf" aria-label="봉"><option value="">전체</option><option value="일봉">일봉</option><option value="주봉">주봉</option><option value="월봉">월봉</option></select></label>
+      <label>정렬<select class="dash-select" id="g-sort" aria-label="정렬"><option value="state">상태 → 과거 수익 순</option><option value="ret">과거 매매당 수익 높은 순</option><option value="top">존 상단에 가까운 순</option><option value="stop">손절폭 작은 순</option></select></label>
+      <label>종목 검색<input type="text" id="g-q" placeholder="이름 또는 코드" aria-label="종목 검색"></label>
+      <label class="check"><input type="checkbox" id="g-good"> 백테스트에서 통한 방식만</label>
+      <label class="check"><input type="checkbox" id="g-all"> 존별로 모두 보기</label>
+    </div>
+    <p class="muted" style="margin-top: var(--cds-gap-sm)"><span data-draw="g-count">—</span></p>
+    <div class="tw" style="margin-top: var(--cds-gap-sm)">
+      <table data-source="sd_current" data-row-key="id" id="sd-table">
+        <thead><tr>
+          <th data-field="name">종목</th><th data-field="market">시장</th><th data-field="tf">봉</th><th data-field="setting">설정</th>
+          <th data-field="state">상태</th><th data-field="setup">매수 방식</th><th data-field="zone_date">존 생성</th><th data-field="close">현재가</th>
+          <th data-field="zone_bottom">존 하단</th><th data-field="zone_top">존 상단</th><th data-field="to_top">상단까지</th><th data-field="stop">손절가</th><th data-field="stop_dist">손절폭</th>
+          <th data-field="entry">매수가 (매수일)</th><th data-field="ret_now">현재 손익</th><th data-field="bt_hit">과거 +10% 도달</th><th data-field="bt_ret">과거 매매당 수익</th><th data-field="bt_verdict_all">같은 날 통제 대비</th>
+        </tr></thead>
+        <tbody data-draw="grows"></tbody>
+      </table>
+    </div>
+    <p class="muted" style="margin-top: var(--cds-gap-sm)">기본은 종목당 한 줄이고, 여러 봉·설정에서 존이 잡히면 "존 N개"가 붙습니다(마우스를 올리면 목록). 대표 줄은 오늘 매수 신호 → 매수 후 진행 중 → 되돌림 대기 → 돌파 대기 순으로 고릅니다. 상단까지 = 현재가에서 존 상단까지 거리(되돌림 대기면 이만큼 내려와야 매수). 손절폭 = 매수가(대기 중이면 존 상단) 대비 손절가. 과거 수치는 같은 시장·매수 방식·봉·설정의 백테스트(코스피 2014.9~, 미국 2000~, 비용 차감)이고, 판정은 4개 설정 합산 결과가 같은 날 다른 종목을 같은 손절폭으로 산 경우보다 확실히 나았는지입니다. 코스피 주봉 수요존 되돌림과 일봉 공급존 돌파 후 되돌림이 가장 꾸준했고, 미국은 확실히 나은 방식이 없었습니다.</p>
+  </section>
+
+  <section class="card" id="sdlog" data-embeddable>
+    <p class="eyebrow">Live log · Supply / Demand</p>
+    <h2>RSI 수급존 매수 신호 기록</h2>
+    <p class="muted">"오늘 매수 신호"가 뜬 존을 그날 매수가로 저장하고, +10% 도달·손절 결과를 매일 갱신합니다(비용 차감 전). <span data-draw="sdlog-sum">—</span></p>
+    <div class="tw" style="margin-top: var(--cds-gap-sm); max-height: 420px">
+      <table data-source="sd_log" data-row-key="id" id="sdlog-table">
+        <thead><tr>
+          <th data-field="name">종목</th><th data-field="market">시장</th><th data-field="tf">봉</th><th data-field="setting">설정</th>
+          <th data-field="setup">매수 방식</th><th data-field="entry_date">매수일</th><th data-field="entry">매수가</th><th data-field="stop">손절가</th><th data-field="bt_hit">과거 +10% 도달</th>
+          <th data-field="status">결과</th><th data-field="result_ret">손익</th><th data-field="result_days">경과일</th>
+        </tr></thead>
+        <tbody data-draw="sdlogrows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="today" data-embeddable>
+    <p class="eyebrow">New today</p>
+    <h2>오늘 새로 구간에 들어온 종목</h2>
+    <p class="muted">이 종목들은 오늘 날짜의 예측과 함께 실시간 기록에 저장되고, 이후 +10% 도달·손절 결과가 매일 갱신됩니다.</p>
+    <div class="newlist" style="margin-top: var(--cds-gap-md)" data-draw="newcards" data-source="current"></div>
+  </section>
+
+
+  <section class="card" id="livelog" data-embeddable>
+    <p class="eyebrow">Live log</p>
+    <h2>실시간 기록</h2>
+    <p class="muted">구간에 새로 들어온 날의 예측을 그대로 저장하고, 결과는 매일 갱신합니다. 결과 손익은 그날 종가에 샀다고 가정한 값(비용 차감 전)입니다.</p>
+    <div class="tw" style="margin-top: var(--cds-gap-sm); max-height: 420px">
+      <table data-source="log" data-row-key="id" id="log-table">
+        <thead><tr>
+          <th data-field="name">종목</th><th data-field="market">시장</th><th data-field="tf">봉</th><th data-field="spec">설정</th>
+          <th data-field="date">진입일</th><th data-field="close">진입가</th><th data-field="stop">손절가</th><th data-field="p">예측 확률</th>
+          <th data-field="status">결과</th><th data-field="result_ret">손익</th><th data-field="result_days">경과일</th>
+        </tr></thead>
+        <tbody data-draw="logrows"></tbody>
+      </table>
+    </div>
+  </section>
+
+
+  <details id="how" data-read lang="ko">
+    <summary>어떻게 만들고 갱신하나</summary>
+    <ul>
+      <li><b>대상</b>: 코스피 상장 보통주 전체(네이버 일봉), 미국 S&amp;P500 구성종목(Yahoo 일봉).</li>
+      <li><b>구간</b>: 일봉·주봉·월봉 RSI(14) 상승 다이버전스. 표준 = 피벗 좌우 5봉, 바로 앞 저점과 비교. 느슨 = 좌3·우2봉, 60봉 안 이전 저점 여러 개와 비교. 구간은 주가가 상단 위로 마감한 뒤부터 유효하고, 종가가 하단 -2% 아래면 깨진 것으로 보고 버립니다(일봉 120일·주봉 250일·월봉 750일 지나도 버림).</li>
+      <li><b>예측 모델</b>: 구간 안에 있던 과거 약 95만 개 종목-날짜로 학습한 로지스틱 회귀. 입력은 구간 내 위치, 손절폭, 구간 높이, RSI, 최근 20일 수익률, 200일선 위 여부, 지수 국면, 구간 진입 후 경과일, 겹친 주기 수, 봉·설정·시장. 2025년 이후 데이터로 확률을 보정했습니다.</li>
+      <li><b>기록</b>: 매일 새로 구간에 들어온 종목을 그날의 예측과 함께 저장하고, 이후 결과(+10% 도달, 손절, 120일 정리)를 매일 갱신합니다. 백테스트는 2025년 7월 이후를 같은 규칙으로 되짚은 기록으로, 모델 보정에 그 기간 데이터가 일부 쓰였으므로 완전한 실전 기록은 아닙니다.</li>
+      <li><b>갱신</b>: 매주 화~토 아침 자동 실행(전 영업일 코스피·미국 종가 반영). 실행에 실패한 날은 위 "마지막 실행" 시각이 바뀌지 않습니다.</li>
+      <li><b>데이터 점검(12/18)</b>: 코스피 보통주 828개 중 825개, S&amp;P500 503개 중 502개가 들어갑니다. 빠지는 것은 상장 120거래일이 안 된 신규 종목(한화머시너리앤서비스홀딩스, 미국 1개)과 수정주가가 깨진 기간뿐입니다. 하루에 35% 넘게 움직인 코스피 종목은 가격제한폭(±30%)상 불가능하므로 그날 이전 기록을 버립니다(에이프로젠·선도전기 등). 거래정지 등으로 최근 시세가 없는 종목은 목록에서 빠집니다. 아직 끝나지 않은 주봉·월봉은 구간 계산에 쓰지 않습니다.</li>
+      <li><b>한계</b>: 미국은 현재 S&amp;P500 구성종목만 쓰므로 과거에 빠진 종목이 없어 결과가 좋게 나올 수 있습니다. 백테스트(2025.7~)에서 모델 예측은 실제보다 코스피 약 1.6%p, 미국 약 5%p 높았습니다. 결과 판정은 원자료로 60건을 다시 계산해 모두 일치함을 확인했습니다.</li>
+    </ul>
+  </details>
+</div>
+
+<script>
+dash.calc('livestats', {
+  inputs: ['log'], title: '실시간 기록 요약', description: '실시간 기록의 진행 중·결과 확정 수와 확정된 매매의 +10% 도달률·예측 평균',
+  fn: (log) => {
+    const closed = log.filter((d) => d.status !== '진행 중');
+    const hit = closed.length ? closed.filter((d) => d.status === '+10% 도달').length / closed.length : null;
+    const pred = closed.length ? closed.reduce((a, d) => a + (+d.p), 0) / closed.length : null;
+    return [{ total: log.length, open: log.length - closed.length, closed: closed.length, hit, pred }];
+  }
+});
+dash.calc('btstats', {
+  inputs: ['backtest'], title: '백테스트 요약', description: '결과가 확정된 백테스트 매매의 +10% 도달률, 예측 평균, 평균 결과 손익(비용 차감 전)',
+  fn: (backtest) => {
+    const c = backtest.filter((d) => d.status !== '진행 중');
+    if (!c.length) return [{ hit: null, pred: null, ret: null, n: 0 }];
+    return [{ hit: c.filter((d) => d.status === '+10% 도달').length / c.length, pred: c.reduce((a, d) => a + (+d.p), 0) / c.length,
+      ret: c.reduce((a, d) => a + (+d.result_ret), 0) / c.length, n: c.length }];
+  }
+});
+window.tkHasSd = (d) => { const r = dash.data('sd_current'); return r.status === 'ok' && r.data.some((x) => x.market === d.market && x.code === d.code); };
+window.tkHasDv = (d) => { const r = dash.data('current'); return r.status === 'ok' && r.data.some((x) => x.spec === '표준' && x.market === d.market && x.code === d.code); };
+window.tkNum = (v) => (v === null || v === undefined || v === '' ? NaN : +v);
+// one row per stock: the zone whose bottom is highest (nearest support under the price) stands for the stock
+window.tkGroup = (rows) => {
+  const g = new Map();
+  rows.forEach((d) => { const k = d.market + '|' + d.code; if (!g.has(k)) g.set(k, []); g.get(k).push(d); });
+  const ord = ['일봉', '주봉', '월봉'];
+  return [...g.values()].map((list) => {
+    const rep = list.slice().sort((a, b) => (+b.zone_bottom) - (+a.zone_bottom) || (+b.p) - (+a.p))[0];
+    const tfs = [...new Set(list.map((d) => d.tf))].sort((a, b) => ord.indexOf(a) - ord.indexOf(b));
+    const specs = [...new Set(list.map((d) => d.spec))];
+    const boxes = new Set(list.map((d) => d.tf + '|' + d.zone_bottom + '|' + d.zone_top));
+    return Object.assign({}, rep, { _n: boxes.size, _tfs: tfs.join('·'), _specs: specs.join('·'),
+      _newAny: list.some((d) => d.new_today === true || d.new_today === 'true'),
+      _desc: [...boxes].map((b) => { const [tf, lo, hi] = b.split('|'); return `${tf} ${(+lo).toLocaleString()}~${(+hi).toLocaleString()}`; }).join(', ') });
+  });
+};
+</script>
+
+<script>
+const num = window.tkNum;
+const pct = (v, d = 1) => (isNaN(num(v)) ? '–' : (num(v) * 100).toFixed(d) + '%');
+const spct = (v, d = 1) => (isNaN(num(v)) ? '–' : (num(v) > 0 ? '+' : '') + (num(v) * 100).toFixed(d) + '%');
+const price = (v, mk) => (isNaN(num(v)) ? '–' : mk === '코스피' ? Math.round(num(v)).toLocaleString() : num(v).toFixed(2));
+const one = (src, f, fmtf) => (el) => {
+  const r = dash.data(src); const row = r.status === 'ok' && r.data && r.data[0];
+  el.textContent = row && row[f] !== null && row[f] !== undefined ? (fmtf ? fmtf(row[f]) : String(row[f])) : (r.status === 'ok' ? '아직 없음' : '—');
+};
+dash.draw('s-kr', one('summary', 'asof_kr')); dash.draw('s-us', one('summary', 'asof_us'));
+const stdCount = (f) => (el) => {
+  const r = dash.data('current'); if (r.status !== 'ok') { el.textContent = '—'; return; }
+  const rows = r.data.filter((d) => d.spec === '표준');
+  el.textContent = f(rows).toLocaleString();
+};
+const stdStocks = stdCount((rows) => new Set(rows.map((d) => d.market + d.code)).size);
+const stdNew = stdCount((rows) => new Set(rows.filter((d) => d.new_today === true || d.new_today === 'true').map((d) => d.market + d.code)).size);
+
+dash.draw('s-run', one('summary', 'run_at'));
+dash.draw('k-stocks', stdStocks); dash.draw('k-zones', stdCount((rows) => rows.length));
+dash.draw('k-new', stdNew);
+dash.draw('k-live', one('livestats', 'total')); dash.draw('k-open', one('livestats', 'open')); dash.draw('k-closed', one('livestats', 'closed'));
+dash.draw('k-lhit', one('livestats', 'hit', (v) => pct(v))); dash.draw('k-lpred', one('livestats', 'pred', (v) => pct(v)));
+dash.draw('k-bhit', one('btstats', 'hit', (v) => pct(v))); dash.draw('k-bpred', one('btstats', 'pred', (v) => pct(v)));
+dash.draw('k-bret', one('btstats', 'ret', (v) => spct(v, 2)));
+dash.draw('sw-a', (el) => { el.style.background = dash.colors[0]; });
+dash.draw('sw-b', (el) => { el.style.background = dash.colors[1]; });
+
+const fv = (id) => { const e = document.querySelector('#' + id); return e ? (e.type === 'checkbox' ? e.checked : e.value) : ''; };
+document.querySelectorAll('#f-mk, #f-spec, #f-tf, #f-pos, #f-sort, #f-new, #f-all').forEach((s) => s.addEventListener('change', () => { dash.draw('zrows'); dash.draw('z-count'); }));
+document.querySelectorAll('#f-q').forEach((s) => s.addEventListener('input', () => { dash.draw('zrows'); dash.draw('z-count'); }));
+document.querySelectorAll('#f-src').forEach((s) => s.addEventListener('change', () => dash.draw('calchart')));
+
+function zoneRows() {
+  const r = dash.data('current'); if (r.status !== 'ok') return null;
+  const mk = fv('f-mk'), sp = fv('f-spec'), tf = fv('f-tf'), ps = fv('f-pos'), q = (fv('f-q') || '').trim().toLowerCase(), nw = fv('f-new');
+  const rows = r.data.filter((d) => (!mk || d.market === mk) && (!sp || d.spec === sp) && (!tf || d.tf === tf) && (!ps || d.position === ps)
+    && (!nw || d.new_today === true || d.new_today === 'true') && (!q || String(d.name).toLowerCase().includes(q) || String(d.code).toLowerCase().includes(q)));
+  const all = fv('f-all');
+  let out = rows;
+  if (!all) out = window.tkGroup(rows);
+  const s = fv('f-sort') || 'p';
+  const key = { p: (d) => -num(d.p), stop: (d) => -num(d.stop_dist), pos: (d) => num(d.pos), new: (d) => -Date.parse(d.entry_date), ntf: (d) => -num(d.n_tf) * 10 - num(d.p) }[s];
+  return out.sort((a, b) => key(a) - key(b));
+}
+dash.draw('z-count', (el) => {
+  const rows = zoneRows(); if (!rows) { el.textContent = '—'; return; }
+  const st = new Set(rows.map((d) => d.market + d.code)).size;
+  el.textContent = fv('f-all') ? `조건에 맞는 구간 ${rows.length.toLocaleString()}개 · 종목 ${st.toLocaleString()}개 (구간별 보기)`
+    : `조건에 맞는 종목 ${st.toLocaleString()}개 · 종목마다 현재가 바로 아래의 가장 가까운 구간을 대표로 표시`;
+});
+dash.draw('zrows', (tb) => {
+  const rows = zoneRows(); tb.replaceChildren();
+  if (!rows) { const td = tb.insertRow().insertCell(); td.colSpan = 16; td.textContent = dash.data('current').status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = 16; td.textContent = '조건에 맞는 종목이 없습니다.'; return; }
+  rows.forEach((d) => {
+    const tr = tb.insertRow(); tr.dataset.key = encodeURIComponent(d.id);
+    const nm = tr.insertCell(); nm.className = 'nm'; nm.textContent = d.name + ' ';
+    if (d.new_today === true || d.new_today === 'true' || d._newAny) { const p = document.createElement('span'); p.className = 'pill new'; p.textContent = '오늘 진입'; nm.appendChild(p); }
+    if (d._n > 1) { const p = document.createElement('span'); p.className = 'pill'; p.style.marginLeft = '4px'; p.textContent = `구간 ${d._n}개`; p.title = d._desc; nm.appendChild(p); }
+    if (window.tkHasSd && window.tkHasSd(d)) { const p = document.createElement('span'); p.className = 'pill x'; p.textContent = '수급존도'; p.title = '이 종목은 RSI 수급존에도 있습니다'; nm.appendChild(p); }
+    [d.market, d._tfs || d.tf, d._specs || d.spec].forEach((v) => { tr.insertCell().textContent = v; });
+    tr.insertCell().textContent = `${d.entry_date} (${d.days_in}일)`;
+    [price(d.close, d.market), price(d.zone_bottom, d.market), price(d.zone_top, d.market)].forEach((v) => { tr.insertCell().textContent = v; });
+    const pc = tr.insertCell(); const w = 70, x = Math.max(0, Math.min(1, num(d.pos)));
+    const svg = d3.select(pc).append('svg').attr('width', w + 34).attr('height', 12).attr('role', 'img').attr('aria-label', `구간 내 위치 ${(x * 100).toFixed(0)}%`);
+    svg.append('rect').attr('x', 0).attr('y', 4).attr('width', w).attr('height', 4).attr('rx', 2).style('fill', 'var(--cds-chart-grid)');
+    svg.append('circle').attr('cx', x * w).attr('cy', 6).attr('r', 4).style('fill', dash.colors[0]);
+    svg.append('text').attr('x', w + 6).attr('y', 10).attr('class', 'lbl').text((x * 100).toFixed(0) + '%');
+    tr.insertCell().textContent = price(d.stop, d.market);
+    const sd = tr.insertCell(); sd.textContent = spct(d.stop_dist); sd.className = 'bad';
+    tr.insertCell().textContent = price(d.target, d.market);
+    const pp = tr.insertCell(); pp.textContent = pct(d.p); pp.style.fontWeight = 'var(--cds-font-weight-medium)';
+    tr.insertCell().textContent = pct(d.breakeven);
+    tr.insertCell().textContent = isNaN(num(d.base_hit)) ? '–' : `${pct(d.base_hit)} (${(+d.base_n).toLocaleString()})`;
+    tr.insertCell().textContent = String(d.n_tf);
+  });
+});
+dash.draw('newcards', (el) => {
+  const r = dash.data('current'); el.replaceChildren();
+  if (r.status !== 'ok') { el.textContent = r.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  const rows = window.tkGroup(r.data.filter((d) => d.spec === '표준' && (d.new_today === true || d.new_today === 'true'))).sort((a, b) => num(b.p) - num(a.p));
+  if (!rows.length) { el.textContent = '오늘 새로 들어온 종목이 없습니다.'; return; }
+  rows.forEach((d) => {
+    const c = document.createElement('div'); c.className = 'nc';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = d.name; c.appendChild(t);
+    const m = document.createElement('div'); m.className = 'm'; m.textContent = `${d.market} · ${d._tfs || d.tf} · ${d._specs || d.spec} 설정 · 다이버전스 확인 ${d.conf}${d._n > 1 ? ` · 구간 ${d._n}개 겹침` : ''}`; c.appendChild(m);
+    [['현재가', price(d.close, d.market)], ['구간', `${price(d.zone_bottom, d.market)} ~ ${price(d.zone_top, d.market)}`], ['손절가 (손절폭)', `${price(d.stop, d.market)} (${spct(d.stop_dist)})`],
+     ['+10% 확률 / 본전 확률', `${pct(d.p)} / ${pct(d.breakeven)}`]].forEach(([k, v]) => {
+      const rw = document.createElement('div'); rw.className = 'row';
+      const a = document.createElement('span'); a.textContent = k; a.style.color = 'var(--color-fg-muted)';
+      const b = document.createElement('span'); b.textContent = v; rw.append(a, b); c.appendChild(rw);
+    });
+    el.appendChild(c);
+  });
+});
+dash.draw('logrows', (tb) => {
+  const r = dash.data('log'); tb.replaceChildren();
+  if (r.status !== 'ok') { const td = tb.insertRow().insertCell(); td.colSpan = 11; td.textContent = r.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  if (!r.data.length) { const td = tb.insertRow().insertCell(); td.colSpan = 11; td.textContent = '아직 기록이 없습니다.'; return; }
+  r.data.filter((d) => d.spec === '표준').sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).forEach((d) => {
+    const tr = tb.insertRow(); tr.dataset.key = encodeURIComponent(d.id);
+    const nm = tr.insertCell(); nm.className = 'nm'; nm.textContent = d.name;
+    [d.market, d.tf, d.spec, d.date, price(d.close, d.market), price(d.stop, d.market), pct(d.p)].forEach((v) => { tr.insertCell().textContent = v; });
+    const st = tr.insertCell(); st.textContent = d.status; st.className = d.status === '+10% 도달' ? 'ok' : d.status === '손절' ? 'bad' : '';
+    const rt = tr.insertCell(); rt.textContent = spct(d.result_ret); rt.className = num(d.result_ret) > 0 ? 'ok' : num(d.result_ret) < 0 ? 'bad' : '';
+    tr.insertCell().textContent = String(d.result_days);
+  });
+});
+
+function barDot(el, rows, labelKey, title) {
+  el.replaceChildren();
+  const W = el.clientWidth || 500, H = 260, m = { t: 12, r: 12, b: 34, l: 44 };
+  const x = d3.scaleBand().domain(rows.map((d) => d[labelKey])).range([m.l, W - m.r]).padding(0.3);
+  const y = d3.scaleLinear().domain([0, 1]).range([H - m.b, m.t]);
+  const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', title);
+  svg.append('g').attr('class', 'tick').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(d3.format('.0%')))
+    .call((g) => { g.select('.domain').remove(); g.selectAll('line').attr('x2', W - m.l - m.r).style('stroke', 'var(--cds-chart-grid)'); });
+  svg.append('g').attr('class', 'tick').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x))
+    .call((g) => { g.select('.domain').remove(); g.selectAll('line').remove(); });
+  const tip = d3.select(el).append('div').attr('class', 'tip').style('display', 'none');
+  rows.forEach((d) => {
+    const g = svg.append('g');
+    g.append('rect').attr('x', x(d[labelKey])).attr('width', x.bandwidth()).attr('y', y(num(d.pred))).attr('height', y(0) - y(num(d.pred))).style('fill', dash.colors[0]).style('opacity', 0.85);
+    g.append('circle').attr('cx', x(d[labelKey]) + x.bandwidth() / 2).attr('cy', y(num(d.actual))).attr('r', 6).style('fill', dash.colors[1]).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+    g.append('rect').attr('x', x(d[labelKey])).attr('width', x.bandwidth()).attr('y', m.t).attr('height', H - m.b - m.t).style('fill', 'transparent')
+      .on('mouseenter', (ev) => {
+        tip.style('display', 'block'); tip.selectAll('*').remove();
+        tip.append('div').style('font-weight', 'var(--cds-font-weight-medium)').text(d[labelKey]);
+        tip.append('div').text(`예측 ${pct(d.pred)} · 실제 ${pct(d.actual)}`);
+        tip.append('div').text(`표본 ${(+d.n).toLocaleString()}개 · 평균 결과 손익 ${spct(d.ret, 2)}`);
+        const bx = el.getBoundingClientRect(); tip.style('left', Math.min(ev.clientX - bx.left + 12, W - 220) + 'px').style('top', (ev.clientY - bx.top + 12) + 'px');
+      }).on('mouseleave', () => tip.style('display', 'none'));
+  });
+}
+dash.draw('calchart', (el) => {
+  const src = fv('f-src') === 'live' ? 'calib_live' : 'calib_bt';
+  const r = dash.data(src); el.classList.remove('dash-skeleton');
+  if (r.status !== 'ok') { el.textContent = r.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  if (!r.data.length) { el.replaceChildren(); el.textContent = '아직 결과가 확정된 실시간 기록이 없습니다. 결과가 나오는 대로 여기에 쌓입니다.'; return; }
+  barDot(el, r.data, 'bucket', '예측 확률 구간별 예측 확률과 실제 +10% 도달률');
+});
+dash.draw('valchart', (el) => {
+  const r = dash.data('validation'); el.classList.remove('dash-skeleton');
+  if (r.status !== 'ok') { el.textContent = r.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  barDot(el, r.data.filter((d) => d.kind === '확률 구간'), 'label', '검증 기간 예측 확률 구간별 예측과 실제');
+});
+dash.draw('edgerows', (tb) => {
+  const r = dash.data('validation'); tb.replaceChildren();
+  if (r.status !== 'ok') { const td = tb.insertRow().insertCell(); td.colSpan = 4; td.textContent = '—'; return; }
+  r.data.filter((d) => d.kind === '여유(확률-본전)').forEach((d) => {
+    const tr = tb.insertRow(); tr.dataset.key = encodeURIComponent(d.id);
+    tr.insertCell().textContent = d.label; tr.insertCell().textContent = (+d.n).toLocaleString();
+    tr.insertCell().textContent = pct(d.actual); const c = tr.insertCell(); c.textContent = spct(d.ret, 2);
+  });
+});
+
+dash.draw('k-sd', one('summary', 'sd_stocks', (v) => (+v).toLocaleString()));
+dash.draw('k-sdsig', one('summary', 'sd_signal_stocks'));
+document.querySelectorAll('#g-mk, #g-st, #g-su, #g-tf, #g-sort, #g-good, #g-all').forEach((s) => s.addEventListener('change', () => { dash.draw('grows'); dash.draw('g-count'); }));
+document.querySelectorAll('#g-q').forEach((s) => s.addEventListener('input', () => { dash.draw('grows'); dash.draw('g-count'); }));
+const GST = ['오늘 매수 신호', '매수 후 진행 중', '되돌림 대기', '돌파 대기'];
+const gscore = (d) => GST.indexOf(d.state) * 1000 - (d.bt_verdict_all === '통제보다 좋음' ? 100 : 0) - (isNaN(num(d.bt_ret)) ? -50 : num(d.bt_ret));
+function sdRows() {
+  const r = dash.data('sd_current'); if (r.status !== 'ok') return null;
+  const mk = fv('g-mk'), st = fv('g-st'), su = fv('g-su'), tf = fv('g-tf'), q = (fv('g-q') || '').trim().toLowerCase(), good = fv('g-good');
+  const rows = r.data.filter((d) => (!mk || d.market === mk) && (!st || d.state === st) && (!su || d.setup === su) && (!tf || d.tf === tf)
+    && (!good || d.bt_verdict_all === '통제보다 좋음') && (!q || String(d.name).toLowerCase().includes(q) || String(d.code).toLowerCase().includes(q)));
+  let out = rows;
+  if (!fv('g-all')) {
+    const g = new Map();
+    rows.forEach((d) => { const k = d.market + '|' + d.code; if (!g.has(k)) g.set(k, []); g.get(k).push(d); });
+    out = [...g.values()].map((list) => {
+      const rep = list.slice().sort((a, b) => gscore(a) - gscore(b))[0];
+      return Object.assign({}, rep, { _n: list.length, _sig: list.some((d) => d.state === '오늘 매수 신호'),
+        _desc: list.map((d) => `${d.tf} ${d.setting} ${d.kind} · ${d.state}`).join('\n') });
+    });
+  }
+  const s = fv('g-sort') || 'state';
+  const key = { state: gscore, ret: (d) => -(isNaN(num(d.bt_ret)) ? -99 : num(d.bt_ret)), top: (d) => Math.abs(num(d.to_top)), stop: (d) => -num(d.stop_dist) }[s];
+  return out.sort((a, b) => key(a) - key(b));
+}
+dash.draw('g-count', (el) => {
+  const rows = sdRows(); if (!rows) { el.textContent = '—'; return; }
+  const st = new Set(rows.map((d) => d.market + d.code)).size, sig = new Set(rows.filter((d) => d.state === '오늘 매수 신호' || d._sig).map((d) => d.market + d.code)).size;
+  el.textContent = `조건에 맞는 종목 ${st.toLocaleString()}개${fv('g-all') ? ` · 존 ${rows.length.toLocaleString()}개` : ''} · 그중 오늘 매수 신호 ${sig}종목`;
+});
+const STC = { '오늘 매수 신호': 'var(--color-warn)', '매수 후 진행 중': 'var(--color-ok)' };
+dash.draw('grows', (tb) => {
+  const rows = sdRows(); tb.replaceChildren();
+  if (!rows) { const td = tb.insertRow().insertCell(); td.colSpan = 18; td.textContent = dash.data('sd_current').status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = 18; td.textContent = '조건에 맞는 종목이 없습니다.'; return; }
+  rows.slice(0, 600).forEach((d) => {
+    const tr = tb.insertRow(); tr.dataset.key = encodeURIComponent(d.id);
+    const nm = tr.insertCell(); nm.className = 'nm'; nm.textContent = d.name + ' ';
+    if (d._n > 1) { const p = document.createElement('span'); p.className = 'pill'; p.textContent = `존 ${d._n}개`; p.title = d._desc; nm.appendChild(p); }
+    if (window.tkHasDv && window.tkHasDv(d)) { const p = document.createElement('span'); p.className = 'pill x'; p.textContent = '다이버전스도'; p.title = '이 종목은 다이버전스 구간에도 있습니다'; nm.appendChild(p); }
+    [d.market, d.tf, d.setting].forEach((v) => { tr.insertCell().textContent = v; });
+    const sc = tr.insertCell(); const p = document.createElement('span'); p.className = 'pill'; p.textContent = d.state;
+    if (STC[d.state]) { p.style.borderColor = STC[d.state]; p.style.color = STC[d.state]; } sc.appendChild(p);
+    [d.setup, d.zone_date, price(d.close, d.market), price(d.zone_bottom, d.market), price(d.zone_top, d.market)].forEach((v) => { tr.insertCell().textContent = v; });
+    tr.insertCell().textContent = isNaN(num(d.to_top)) ? '–' : (num(d.to_top) > 0 ? '+' : '') + num(d.to_top).toFixed(1) + '%';
+    tr.insertCell().textContent = price(d.stop, d.market);
+    const sdc = tr.insertCell(); sdc.textContent = isNaN(num(d.stop_dist)) ? '–' : num(d.stop_dist).toFixed(1) + '%'; sdc.className = 'bad';
+    tr.insertCell().textContent = d.entry ? `${price(d.entry, d.market)} (${d.entry_date})` : '–';
+    const rn = tr.insertCell(); rn.textContent = isNaN(num(d.ret_now)) ? '–' : (num(d.ret_now) > 0 ? '+' : '') + num(d.ret_now).toFixed(1) + '%';
+    if (!isNaN(num(d.ret_now))) rn.className = num(d.ret_now) >= 0 ? 'ok' : 'bad';
+    tr.insertCell().textContent = isNaN(num(d.bt_hit)) ? '–' : `${pct(d.bt_hit)} (${(+d.bt_n).toLocaleString()})`;
+    const br = tr.insertCell(); br.textContent = isNaN(num(d.bt_ret)) ? '–' : (num(d.bt_ret) > 0 ? '+' : '') + num(d.bt_ret).toFixed(2) + '%';
+    if (!isNaN(num(d.bt_ret)) && num(d.bt_ret) < 0) br.className = 'bad';
+    const vc = tr.insertCell(); vc.textContent = d.bt_verdict_all === '통제보다 좋음' ? '나음' : d.bt_verdict_all === '통제보다 나쁨' ? '못함' : (d.bt_verdict_all ? '차이 없음' : '–');
+    if (d.bt_verdict_all === '통제보다 좋음') { vc.className = 'ok'; vc.style.fontWeight = 'var(--cds-font-weight-medium)'; }
+  });
+  if (rows.length > 600) { const td = tb.insertRow().insertCell(); td.colSpan = 18; td.textContent = `위 600개만 표시 (전체 ${rows.length.toLocaleString()}개) · 필터로 좁혀 보세요`; }
+});
+dash.draw('sdlog-sum', (el) => {
+  const r = dash.data('sd_log'); if (r.status !== 'ok') { el.textContent = ''; return; }
+  const c = r.data.filter((d) => d.status !== '진행 중'), h = c.filter((d) => d.status === '+10% 도달').length;
+  el.textContent = `기록 ${r.data.length}건 · 결과 확정 ${c.length}건${c.length ? ` · +10% 도달 ${(h / c.length * 100).toFixed(1)}%` : ''}`;
+});
+dash.draw('sdlogrows', (tb) => {
+  const r = dash.data('sd_log'); tb.replaceChildren();
+  if (r.status !== 'ok') { const td = tb.insertRow().insertCell(); td.colSpan = 12; td.textContent = r.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  if (!r.data.length) { const td = tb.insertRow().insertCell(); td.colSpan = 12; td.textContent = '아직 기록이 없습니다.'; return; }
+  r.data.slice().sort((a, b) => (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : 0)).forEach((d) => {
+    const tr = tb.insertRow(); tr.dataset.key = encodeURIComponent(d.id);
+    const nm = tr.insertCell(); nm.className = 'nm'; nm.textContent = d.name;
+    [d.market, d.tf, d.setting, d.setup, d.entry_date, price(d.entry, d.market), price(d.stop, d.market), pct(d.bt_hit)].forEach((v) => { tr.insertCell().textContent = v; });
+    const st = tr.insertCell(); st.textContent = d.status; st.className = d.status === '+10% 도달' ? 'ok' : d.status === '손절' ? 'bad' : '';
+    const rr = tr.insertCell(); rr.textContent = (num(d.result_ret) > 0 ? '+' : '') + num(d.result_ret).toFixed(1) + '%'; rr.className = num(d.result_ret) >= 0 ? 'ok' : 'bad';
+    tr.insertCell().textContent = String(d.result_days);
+  });
+});
+
+// ---- view selector: which indicator the board shows ----
+window.sdGroup = (rows) => {
+  const g = new Map();
+  rows.forEach((d) => { const k = d.market + '|' + d.code; if (!g.has(k)) g.set(k, []); g.get(k).push(d); });
+  return [...g.values()].map((list) => Object.assign({}, list.slice().sort((a, b) => gscore(a) - gscore(b))[0], { _n: list.length }));
+};
+const VIEWS = {
+  std: { tiles: ['t-stocks', 't-new', 't-live', 't-livehit', 't-bt'],
+    tabs: [['얼마나 맞나', ['record', 'model']], ['구간 안 종목', ['zones']], ['오늘 새로 진입', ['today']], ['진입 기록', ['livelog']]],
+    note: '① 일반 RSI 다이버전스: 트레이딩뷰 기본 "RSI Divergence"와 같은 방식(피벗 좌우 5봉, 직전 저점과 비교)으로 찾은 상승 다이버전스 구간입니다.' },
+  sd: { tiles: ['t-sd', 't-sdnew', 't-sdlive', 't-sdlhit', 't-sdbt'],
+    tabs: [['얼마나 맞나', ['sdrecord', 'sdvalid']], ['수급존 안 종목', ['sdboard']], ['오늘 매수 신호', ['sdtoday']], ['신호 기록', ['sdlog']], ['장중 신호', ['sdintra']]],
+    note: '② 트레이딩뷰 RSI 수급존: "RSI Based Automatic Supply and Demand" 스크립트 규칙(RSI 7/14/21/28, 30·70, 확인봉 3/3/5/3)입니다.' },
+  both: { tiles: ['t-stocks', 't-sd'], tabs: [['겹치는 종목', ['overlap']]],
+    note: '③ 두 지표 함께: ① 일반 다이버전스 구간과 ② 수급존에 동시에 잡힌 종목입니다.' },
+};
+const ALLSEC = ['zones', 'sdrecord', 'sdtoday', 'sdvalid', 'sdintra', 'sdboard', 'sdlog', 'overlap', 'today', 'record', 'livelog', 'model'];
+const ALLTILES = ['t-stocks', 't-new', 't-sd', 't-sdnew', 't-sdlive', 't-sdlhit', 't-sdbt', 't-live', 't-livehit', 't-bt'];
+const VDEF = 'std';
+const subSel = {}; try { Object.assign(subSel, JSON.parse(localStorage.getItem('tk-sub') || '{}')); } catch (e) {}
+let curView = VDEF;
+function redrawVisible() { ['zrows', 'z-count', 'newcards', 'logrows', 'grows', 'g-count', 'orows', 'o-count', 'irows', 'i-when', 'vrows', 'calchart', 'valchart', 'sdcalchart', 'sdcards'].forEach((k) => { try { dash.draw(k); } catch (e) {} }); }
+function setSub(i) {
+  const cfg = VIEWS[curView];
+  i = Math.max(0, Math.min(cfg.tabs.length - 1, +i || 0)); subSel[curView] = i;
+  const show = cfg.tabs[i][1];
+  ALLSEC.forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = show.includes(id) ? '' : 'none'; });
+  document.querySelectorAll('#subtabs .stab').forEach((b, k) => b.setAttribute('aria-selected', String(k === i)));
+  try { localStorage.setItem('tk-sub', JSON.stringify(subSel)); } catch (e) {}
+  redrawVisible();
+}
+function setView(v) {
+  if (!VIEWS[v]) v = VDEF; curView = v;
+  const cfg = VIEWS[v];
+  document.querySelectorAll('.vbtn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+  ALLTILES.forEach((id) => { const el = document.getElementById(id); if (el) el.style.display = cfg.tiles.includes(id) ? '' : 'none'; });
+  const st = document.getElementById('subtabs'); st.replaceChildren();
+  if (cfg.tabs.length > 1) cfg.tabs.forEach(([label], k) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'stab'; b.setAttribute('role', 'tab'); b.textContent = label;
+    b.addEventListener('click', () => setSub(k)); st.appendChild(b);
+  });
+  const sp = document.getElementById('f-spec'); if (sp) { sp.value = '표준'; sp.closest('label').style.display = 'none'; }
+  const note = document.querySelector('[data-draw="v-note"]'); if (note) note.textContent = cfg.note;
+  try { localStorage.setItem('tk-view', v); } catch (e) {}
+  setSub(subSel[v] || 0);
+}
+document.querySelectorAll('.vbtn').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+let _v0 = VDEF; try { _v0 = localStorage.getItem('tk-view') || VDEF; } catch (e) {}
+setView(_v0);
+dash.draw('v-note', (el) => { el.textContent = (VIEWS[curView] || VIEWS[VDEF]).note; });
+
+// ---- overlap table ----
+document.querySelectorAll('#o-mk, #o-st, #o-good').forEach((s) => s.addEventListener('change', () => { dash.draw('orows'); dash.draw('o-count'); }));
+document.querySelectorAll('#o-q').forEach((s) => s.addEventListener('input', () => { dash.draw('orows'); dash.draw('o-count'); }));
+function overlapRows() {
+  const a = dash.data('current'), b = dash.data('sd_current');
+  if (a.status !== 'ok' || b.status !== 'ok') return null;
+  const mk = fv('o-mk'), sp = '표준', st = fv('o-st'), good = fv('o-good'), q = (fv('o-q') || '').trim().toLowerCase();
+  const dv = window.tkGroup(a.data.filter((d) => (!mk || d.market === mk) && (!sp || d.spec === sp)));
+  const sd = new Map(window.sdGroup(b.data.filter((d) => (!mk || d.market === mk) && (!st || d.state === st) && (!good || d.bt_verdict_all === '통제보다 좋음')))
+    .map((d) => [d.market + '|' + d.code, d]));
+  return dv.filter((d) => sd.has(d.market + '|' + d.code) && (!q || String(d.name).toLowerCase().includes(q) || String(d.code).toLowerCase().includes(q)))
+    .map((d) => ({ dv: d, sd: sd.get(d.market + '|' + d.code) }))
+    .sort((x, y) => gscore(x.sd) - gscore(y.sd) || num(y.dv.p) - num(x.dv.p));
+}
+dash.draw('o-count', (el) => { const r = overlapRows(); el.textContent = r ? `겹치는 종목 ${r.length.toLocaleString()}개 · 그중 오늘 수급존 매수 신호 ${r.filter((x) => x.sd.state === '오늘 매수 신호').length}개` : '—'; });
+dash.draw('orows', (tb) => {
+  const r = overlapRows(); tb.replaceChildren();
+  if (!r) { const td = tb.insertRow().insertCell(); td.colSpan = 12; td.textContent = '—'; return; }
+  if (!r.length) { const td = tb.insertRow().insertCell(); td.colSpan = 12; td.textContent = '조건에 맞는 종목이 없습니다.'; return; }
+  r.forEach(({ dv, sd }) => {
+    const tr = tb.insertRow();
+    const nm = tr.insertCell(); nm.className = 'nm'; nm.textContent = dv.name;
+    tr.insertCell().textContent = dv.market;
+    tr.insertCell().textContent = dv._tfs || dv.tf;
+    tr.insertCell().textContent = `${sd.tf} · ${sd.setting} · ${sd.setup}${sd._n > 1 ? ` (존 ${sd._n}개)` : ''}`;
+    tr.insertCell().textContent = price(dv.close, dv.market);
+    tr.insertCell().textContent = `${price(dv.zone_bottom, dv.market)} ~ ${price(dv.zone_top, dv.market)}`;
+    const p = tr.insertCell(); p.textContent = pct(dv.p); p.style.fontWeight = 'var(--cds-font-weight-medium)';
+    const sc = tr.insertCell(); const pl = document.createElement('span'); pl.className = 'pill'; pl.textContent = sd.state;
+    if (STC[sd.state]) { pl.style.borderColor = STC[sd.state]; pl.style.color = STC[sd.state]; } sc.appendChild(pl);
+    tr.insertCell().textContent = `${price(sd.zone_bottom, sd.market)} ~ ${price(sd.zone_top, sd.market)}`;
+    tr.insertCell().textContent = isNaN(num(sd.to_top)) ? '–' : (num(sd.to_top) > 0 ? '+' : '') + num(sd.to_top).toFixed(1) + '%';
+    const br = tr.insertCell(); br.textContent = isNaN(num(sd.bt_ret)) ? '–' : (num(sd.bt_ret) > 0 ? '+' : '') + num(sd.bt_ret).toFixed(2) + '%';
+    const vc = tr.insertCell(); vc.textContent = sd.bt_verdict_all === '통제보다 좋음' ? '나음' : sd.bt_verdict_all === '통제보다 나쁨' ? '못함' : (sd.bt_verdict_all ? '차이 없음' : '–');
+    if (sd.bt_verdict_all === '통제보다 좋음') vc.className = 'ok';
+  });
+});
+
+// ---- intraday provisional signals ----
+const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+document.querySelectorAll('#i-good, #i-gone').forEach((s) => s.addEventListener('change', () => dash.draw('irows')));
+dash.draw('i-when', (el) => {
+  const r = dash.data('sd_intraday'); if (r.status !== 'ok') { el.textContent = ''; return; }
+  const today = r.data.filter((d) => d.date === kstToday());
+  if (!today.length) { el.textContent = '오늘은 아직 장중 확인 기록이 없습니다.'; return; }
+  const last = today.map((d) => d.last_seen || d.first_seen).sort().pop();
+  el.textContent = `마지막 확인 오늘 ${last} · 신호 ${new Set(today.filter((d) => d.state !== '사라짐').map((d) => d.code)).size}종목`;
+});
+dash.draw('irows', (tb) => {
+  const r = dash.data('sd_intraday'); tb.replaceChildren();
+  if (r.status !== 'ok') { const td = tb.insertRow().insertCell(); td.colSpan = 12; td.textContent = r.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  const good = fv('i-good'), gone = fv('i-gone');
+  const rows = r.data.filter((d) => d.date === kstToday() && (gone || d.state !== '사라짐') && (!good || d.bt_verdict_all === '통제보다 좋음'))
+    .sort((a, b) => (a.state === '사라짐') - (b.state === '사라짐') || (a.first_seen < b.first_seen ? 1 : -1));
+  if (!rows.length) { const td = tb.insertRow().insertCell(); td.colSpan = 12; td.textContent = '지금 조건에 맞는 장중 신호가 없습니다.'; return; }
+  rows.forEach((d) => {
+    const tr = tb.insertRow(); tr.dataset.key = encodeURIComponent(d.id);
+    const nm = tr.insertCell(); nm.className = 'nm'; nm.textContent = d.name;
+    [d.tf, d.setting, d.setup, `${d.first_seen}`, price(d.entry, '코스피'), `${price(d.close, '코스피')} (${d.last_seen || ''})`, price(d.stop, '코스피')].forEach((v) => { tr.insertCell().textContent = v; });
+    const sdc = tr.insertCell(); sdc.textContent = isNaN(num(d.stop_dist)) ? '–' : num(d.stop_dist).toFixed(1) + '%'; sdc.className = 'bad';
+    tr.insertCell().textContent = isNaN(num(d.bt_hit)) ? '–' : `${pct(d.bt_hit)} (${(+d.bt_n).toLocaleString()})`;
+    const vc = tr.insertCell(); vc.textContent = d.bt_verdict_all === '통제보다 좋음' ? '나음' : d.bt_verdict_all === '통제보다 나쁨' ? '못함' : (d.bt_verdict_all ? '차이 없음' : '–');
+    if (d.bt_verdict_all === '통제보다 좋음') vc.className = 'ok';
+    const sc = tr.insertCell(); const pl = document.createElement('span'); pl.className = 'pill';
+    pl.textContent = d.state === '사라짐' ? '사라짐' : '신호 유지'; if (d.state !== '사라짐') { pl.style.borderColor = 'var(--color-warn)'; pl.style.color = 'var(--color-warn)'; }
+    sc.appendChild(pl);
+  });
+});
+
+// ---- validation of the supply/demand indicator ----
+document.querySelectorAll('#v-mk, #v-set').forEach((s) => s.addEventListener('change', () => dash.draw('vrows')));
+const vlog = () => { const r = dash.data('sd_log'); return r.status === 'ok' ? r.data : null; };
+const vclosed = (L) => L.filter((d) => d.status !== '진행 중');
+dash.draw('v-n', (el) => { const L = vlog(); el.textContent = L ? L.length.toLocaleString() : '—'; });
+dash.draw('v-open', (el) => { const L = vlog(); el.textContent = L ? (L.length - vclosed(L).length).toLocaleString() : '—'; });
+dash.draw('v-closed', (el) => { const L = vlog(); el.textContent = L ? vclosed(L).length.toLocaleString() : '—'; });
+dash.draw('v-hit', (el) => { const L = vlog(); if (!L) { el.textContent = '—'; return; } const c = vclosed(L);
+  el.textContent = c.length ? (c.filter((d) => d.status === '+10% 도달').length / c.length * 100).toFixed(1) + '%' : '아직 없음'; });
+dash.draw('v-exp', (el) => { const L = vlog(); if (!L) { el.textContent = '—'; return; } const c = vclosed(L).filter((d) => !isNaN(num(d.bt_hit)));
+  el.textContent = c.length ? (c.reduce((a, d) => a + num(d.bt_hit), 0) / c.length * 100).toFixed(1) + '%' : '결과 확정 후 표시'; });
+dash.draw('v-ret', (el) => { const L = vlog(); if (!L) { el.textContent = '—'; return; } const c = vclosed(L);
+  el.textContent = c.length ? ((x) => (x > 0 ? '+' : '') + x.toFixed(2) + '%')(c.reduce((a, d) => a + num(d.result_ret), 0) / c.length) : '아직 없음'; });
+dash.draw('vrows', (tb) => {
+  const b = dash.data('sd_bt'), l = dash.data('sd_log'); tb.replaceChildren();
+  if (b.status !== 'ok') { const td = tb.insertRow().insertCell(); td.colSpan = 11; td.textContent = b.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  const mk = fv('v-mk') || '코스피', st = fv('v-set') || '합산';
+  const L = l.status === 'ok' ? l.data.filter((d) => d.market === mk && (st === '합산' || d.setting === st)) : [];
+  const so = ['수요존 되돌림', '공급존 돌파 후 되돌림', '과매도 확정 즉시'], to = ['일봉', '주봉', '월봉'];
+  b.data.filter((d) => d.market === mk && d.setting === st).sort((x, y) => so.indexOf(x.setup) - so.indexOf(y.setup) || to.indexOf(x.tf) - to.indexOf(y.tf)).forEach((d) => {
+    const tr = tb.insertRow();
+    const g = L.filter((x) => x.setup === d.setup && x.tf === d.tf), c = vclosed(g);
+    const nm = tr.insertCell(); nm.textContent = d.setup; nm.className = 'nm';
+    tr.insertCell().textContent = d.tf;
+    tr.insertCell().textContent = (+d.n).toLocaleString();
+    const h = tr.insertCell(); h.textContent = pct(d.hit); h.className = num(d.hit) > num(d.breakeven) ? 'ok' : 'bad';
+    tr.insertCell().textContent = pct(d.breakeven);
+    const r = tr.insertCell(); r.textContent = (num(d.ret) > 0 ? '+' : '') + num(d.ret).toFixed(2) + '%'; if (num(d.ret) < 0) r.className = 'bad';
+    const v = tr.insertCell(); v.textContent = d.verdict2 === '통제보다 좋음' ? '나음' : d.verdict2 === '통제보다 나쁨' ? '못함' : '차이 없음';
+    if (d.verdict2 === '통제보다 좋음') { v.className = 'ok'; v.style.fontWeight = 'var(--cds-font-weight-medium)'; }
+    tr.insertCell().textContent = g.length ? String(g.length) : '–';
+    tr.insertCell().textContent = g.length ? String(c.length) : '–';
+    tr.insertCell().textContent = c.length ? `${(c.filter((x) => x.status === '+10% 도달').length / c.length * 100).toFixed(0)}% (${c.length}건)` : '–';
+    const lr = tr.insertCell(); if (c.length) { const m = c.reduce((a, x) => a + num(x.result_ret), 0) / c.length; lr.textContent = (m > 0 ? '+' : '') + m.toFixed(1) + '%'; lr.className = m >= 0 ? 'ok' : 'bad'; } else lr.textContent = '–';
+  });
+});
+
+// ---- ② track record (same layout as ①) ----
+document.querySelectorAll('#s-src, #s-mk').forEach((s) => s.addEventListener('change', () => dash.draw('sdcalchart')));
+const SDB = [[0, 0.4, '40% 미만'], [0.4, 0.5, '40~50%'], [0.5, 0.6, '50~60%'], [0.6, 0.7, '60~70%'], [0.7, 1.01, '70% 이상']];
+const sdLiveCalib = (L) => SDB.map(([a, b, lab]) => {
+  const g = L.filter((d) => d.status !== '진행 중' && num(d.bt_hit) >= a && num(d.bt_hit) < b);
+  return g.length ? { bucket: lab, n: g.length, pred: g.reduce((s, d) => s + num(d.bt_hit), 0) / g.length,
+    actual: g.filter((d) => d.status === '+10% 도달').length / g.length, ret: g.reduce((s, d) => s + num(d.result_ret), 0) / g.length / 100 } : null;
+}).filter(Boolean);
+const sdBtMerged = (rows, mk) => SDB.map(([, , lab]) => {
+  const g = rows.filter((d) => d.bucket === lab && (!mk || d.market === mk)); const n = g.reduce((s, d) => s + num(d.n), 0);
+  return n ? { bucket: lab, n, pred: g.reduce((s, d) => s + num(d.pred) * num(d.n), 0) / n, actual: g.reduce((s, d) => s + num(d.actual) * num(d.n), 0) / n,
+    ret: g.reduce((s, d) => s + num(d.ret) * num(d.n), 0) / n } : null;
+}).filter(Boolean);
+dash.draw('sdcalchart', (el) => {
+  const live = fv('s-src') === 'live', mk = fv('s-mk');
+  const r = dash.data(live ? 'sd_log' : 'sd_calib_bt'); el.classList.remove('dash-skeleton');
+  if (r.status !== 'ok') { el.textContent = r.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  const rows = live ? sdLiveCalib(r.data.filter((d) => !mk || d.market === mk)) : sdBtMerged(r.data, mk);
+  if (!rows.length) { el.replaceChildren(); el.textContent = '아직 결과가 확정된 실시간 기록이 없습니다. 결과가 나오는 대로 여기에 쌓입니다.'; return; }
+  barDot(el, rows, 'bucket', '수급존 예측 확률 구간별 예측 확률과 실제 +10% 도달률');
+});
+const sbAll = () => { const r = dash.data('sd_calib_bt'); return r.status === 'ok' ? sdBtMerged(r.data, '') : null; };
+const sbTot = (k) => (el) => { const rows = sbAll(); if (!rows) { el.textContent = '—'; return; } const n = rows.reduce((s, d) => s + d.n, 0);
+  const v = rows.reduce((s, d) => s + d[k] * d.n, 0) / n; el.textContent = k === 'ret' ? spct(v, 2) : pct(v); };
+dash.draw('k-sbhit', sbTot('actual')); dash.draw('k-sbpred', sbTot('pred')); dash.draw('k-sbret', sbTot('ret'));
+dash.draw('k-sdz', (el) => { const r = dash.data('sd_current'); el.textContent = r.status === 'ok' ? r.data.length.toLocaleString() : '—'; });
+dash.draw('sdcards', (el) => {
+  const r = dash.data('sd_current'); el.replaceChildren();
+  if (r.status !== 'ok') { el.textContent = r.status === 'error' ? '불러오지 못했습니다.' : '—'; return; }
+  const rows = window.sdGroup(r.data.filter((d) => d.state === '오늘 매수 신호')).sort((a, b) => (b.bt_verdict_all === '통제보다 좋음') - (a.bt_verdict_all === '통제보다 좋음') || num(b.bt_hit) - num(a.bt_hit));
+  if (!rows.length) { el.textContent = '오늘 매수 신호가 뜬 종목이 없습니다.'; return; }
+  rows.forEach((d) => {
+    const c = document.createElement('div'); c.className = 'nc';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = d.name; c.appendChild(t);
+    const m = document.createElement('div'); m.className = 'm'; m.textContent = `${d.market} · ${d.tf} · ${d.setting} · ${d.setup}${d._n > 1 ? ` · 존 ${d._n}개` : ''}`; c.appendChild(m);
+    [['매수가', price(d.entry, d.market)], ['존', `${price(d.zone_bottom, d.market)} ~ ${price(d.zone_top, d.market)}`],
+     ['손절가 (손절폭)', `${price(d.stop, d.market)} (${isNaN(num(d.stop_dist)) ? '–' : num(d.stop_dist).toFixed(1) + '%'})`],
+     ['+10% 확률 / 같은 날 통제 대비', `${pct(d.bt_hit)} / ${d.bt_verdict_all === '통제보다 좋음' ? '나음' : d.bt_verdict_all === '통제보다 나쁨' ? '못함' : '차이 없음'}`]].forEach(([k, v]) => {
+      const rw = document.createElement('div'); rw.className = 'row';
+      const a = document.createElement('span'); a.textContent = k; a.style.color = 'var(--color-fg-muted)';
+      const b = document.createElement('span'); b.textContent = v; rw.append(a, b); c.appendChild(rw);
+    });
+    el.appendChild(c);
+  });
+});
+</script>
+
+<p class="site-foot">데이터: 코스피(네이버 시세)·S&amp;P500(Yahoo) 일봉. 매일 아침과 장중에 갱신된 data 폴더의 파일을 읽어 그립니다.</p>
+</body>
+</html>

@@ -1,0 +1,7 @@
+finance-datareader
+yfinance
+pandas
+numpy
+requests
+pyarrow
+lxml
