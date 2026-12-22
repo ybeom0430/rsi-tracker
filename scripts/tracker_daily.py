@@ -11,7 +11,7 @@ from tracker_core import zone_days, predict, outcome, TF_KO, SPEC_KO
 import sd_live
 
 H = {'User-Agent': 'Mozilla/5.0'}
-MK_KO = {'kr': '코스피', 'us': '미국 S&P500'}
+MK_KO = {'kr': '코스피', 'kq': '코스닥150', 'us': '미국 S&P500'}
 
 def clean(df, limit):
     """keep only the history after the last impossible one-day jump (a broken price adjustment)"""
@@ -46,11 +46,11 @@ def krx_fix(nv, yh):
     for k in ('High', 'Low', 'Close'): nv.loc[idx, k] = j.loc[idx, k + '_y'].values
     return nv
 
-def yahoo_kr(codes):
+def yahoo_kr(codes, suffix='.KS'):
     import yfinance as yf
     out = {}
     for i in range(0, len(codes), 100):
-        b = [c + '.KS' for c in codes[i:i + 100]]
+        b = [c + suffix for c in codes[i:i + 100]]
         try:
             d = yf.download(b, start=str(NXT_START.date()), progress=False, auto_adjust=False, group_by='ticker', threads=True)
         except Exception:
@@ -84,6 +84,30 @@ def fetch_kr():
     except Exception as e:
         print('krx_fix skipped:', e)
     _, idx = drop_unfinished({}, naver('KOSPI').Close, 'Asia/Seoul', (15, 52))
+    return {c: x for c, x in px.items() if len(x) >= 120}, names, idx
+
+def load_meta():
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meta.json')
+    return json.load(open(p)) if os.path.exists(p) else None
+
+def fetch_kq():
+    """KOSDAQ: the 150 largest KOSDAQ companies (list in meta.json, refreshed weekly), same steps as fetch_kr."""
+    meta = load_meta()
+    if not meta or not meta.get('kq150'): return None
+    names = {c: meta['kr'].get(c, {}).get('name', c) for c in meta['kq150']}
+    px = {}
+    with ThreadPoolExecutor(8) as ex:
+        for c, df in zip(names, ex.map(naver, names)):
+            if df is not None:
+                df = clean(df, 0.35)
+                if len(df) >= 120: px[c] = df
+    px, _ = drop_unfinished(px, pd.Series(dtype=float), 'Asia/Seoul', (15, 52))
+    try:
+        yh = yahoo_kr(list(px), '.KQ'); px = {c: krx_fix(df, yh.get(c)) for c, df in px.items()}
+        print('krx_fix kosdaq: yahoo bars for', len(yh), 'of', len(px))
+    except Exception as e:
+        print('krx_fix kosdaq skipped:', e)
+    _, idx = drop_unfinished({}, naver('KOSDAQ').Close, 'Asia/Seoul', (15, 52))
     return {c: x for c, x in px.items() if len(x) >= 120}, names, idx
 
 def drop_unfinished(px, idx, tz, close_hm):
@@ -144,6 +168,9 @@ def main():
         data = {'kr': (kp, kn, ki), 'us': (up, un, ui)}
     else:
         data = load_cache(a.cache) if a.cache else {'kr': fetch_kr(), 'us': fetch_us()}
+        if not a.cache:
+            kq = fetch_kq()
+            if kq and len(kq[0]) >= 100: data['kq'] = kq
     prev = json.load(open(a.log))['rows'] if a.log and os.path.exists(a.log) else []
     log = {r['id']: r for r in prev if r.get('source') == '실시간'}
     bt = {}
@@ -153,6 +180,7 @@ def main():
     run_at = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime('%Y-%m-%d %H:%M KST')
     for mk, (px, names, idx) in data.items():
         last = max(df.index[-1] for df in px.values()); asof[mk] = last.strftime('%Y-%m-%d')
+        if mk == 'kq': continue   # tab ③ (divergence model) covers KOSPI and the US only
         for code, df in px.items():
             if df.index[-1] != last: continue
             recs = zone_days(df, idx, mk, want='live')
@@ -234,8 +262,17 @@ def main():
         v = sr.asof(pd.Timestamp(date)) if pd.Timestamp(date) >= sr.index[0] else None
         return None if v is None or pd.isna(v) else bool(v)
     FEATS = sd_live.FEAT
+    meta = load_meta() or {}
+    def sector_cap(r):   # industry (Naver for Korea, GICS for the US) and market cap = listed shares x price
+        m = (meta.get('us') if r['market'] == '미국 S&P500' else meta.get('kr') or {}) or {}
+        m = m.get(str(r['code']), {})
+        sec = m.get('sector') if r['market'] == '미국 S&P500' else m.get('upjong')
+        p = r.get('entry') or r.get('close'); sh = m.get('shares')
+        cap = round(sh * p / (1e9 if r['market'] == '미국 S&P500' else 1e8), 1) if sh and p else None   # US $B, Korea 억원
+        return sec, cap
     for r in sdrows:
         r['idx_trend'] = idx_trend(r['market'], r.get('entry_date') or r['date'])
+        r['sector'], r['mcap'] = sector_cap(r)
     for r in sdrows:
         st = sdstats.get(f"{r['market']}|{r['setup']}|{r['tf']}|{r['setting']}", {})
         al = sdstats.get(f"{r['market']}|{r['setup']}|{r['tf']}|합산", {})
@@ -267,6 +304,10 @@ def main():
             if pd.Timestamp(e['entry_date']) not in df.index: continue
             e.update({k: v for k, v in sd_live.pro_fields(df, e['entry_date'], e['setup']).items() if k != 'ma200'})
             e['idx_trend'] = idx_trend(e['market'], e['entry_date']); e.setdefault('ov_old', None)
+        for e in L.values():
+            if e.get('sector') is None or e.get('mcap') is None:
+                sec, cap = sector_cap(dict(e, close=e.get('entry')))
+                e['sector'] = e.get('sector') or sec; e['mcap'] = e.get('mcap') or cap
     backfill_pro(sdlog)
     if a.ilog and os.path.exists(a.ilog):   # intraday record: grade it the same way, and mark whether the close confirmed each signal
         ilog = {r['id']: r for r in json.load(open(a.ilog))['rows']}
@@ -281,8 +322,8 @@ def main():
     json.dump({'rows': sdrows, 'meta': sdmeta}, open(f'{a.out}/sd_current.json', 'w'), ensure_ascii=False)
     json.dump({'rows': list(sdlog.values()), 'meta': sdmeta}, open(f'{a.out}/sd_log.json', 'w'), ensure_ascii=False)
     # summary
-    summ = dict(run_at=run_at, asof_kr=asof.get('kr'), asof_us=asof.get('us'), in_zone=int(len(cur)),
-                kr_stocks=len(data['kr'][0]), us_stocks=len(data['us'][0]),
+    summ = dict(run_at=run_at, asof_kr=asof.get('kr'), asof_us=asof.get('us'), asof_kq=asof.get('kq'), in_zone=int(len(cur)),
+                kr_stocks=len(data['kr'][0]), us_stocks=len(data['us'][0]), kq_stocks=len(data['kq'][0]) if 'kq' in data else 0,
                 in_zone_stocks=int(cur.code.nunique()) if len(cur) else 0, new_today=len(new_entries),
                 sd_stocks=len({r['code'] for r in sdrows}), sd_signals=sum(r['state'] == '오늘 매수 신호' for r in sdrows),
                 sd_signal_stocks=len({r['code'] for r in sdrows if r['state'] == '오늘 매수 신호'}))

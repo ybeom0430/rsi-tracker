@@ -62,7 +62,7 @@ def outcome(h, c, t, px, stop):
 
 LIMIT_SETUPS = None   # set below, after SU_KO
 
-FEAT = ['trend_ok', 'vol_ratio', 'rsi14', 'ret20', 'ret60', 'off_high60', 'gap', 'idx_trend', 'ov_old']   # stored with every signal
+FEAT = ['trend_ok', 'vol_ratio', 'rsi14', 'ret20', 'ret60', 'off_high60', 'gap', 'idx_trend', 'ov_old', 'sector', 'mcap']   # stored with every signal
 
 def _rsi14_last(c, t):
     """Wilder RSI(14) of closes c[:t+1] (same smoothing as Pine rsi())."""

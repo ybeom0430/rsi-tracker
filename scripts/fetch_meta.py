@@ -59,17 +59,26 @@ def kosdaq_top(n=150):
 
 def naver_mobile(code):
     """Naver mobile API: industry and listed shares."""
-    out = dict(upjong=None, upjong_no=None, shares=None)
+    out = dict(upjong=None, upjong_no=None, shares=None, mcap_eok=None)
     try:
         j = requests.get(f'https://m.stock.naver.com/api/stock/{code}/integration', headers=H, timeout=30).json()
     except Exception:
         return out
     out['upjong_no'] = j.get('industryCode')
+    cap_eok, last = None, None
     for it in j.get('totalInfos', []) or []:
-        k, v = it.get('key', ''), str(it.get('value', ''))
-        if '상장주식' in k or it.get('code') == 'listedStockCnt':
+        k, v, cd = it.get('key', ''), str(it.get('value', '')), it.get('code', '')
+        if '상장주식' in k or cd == 'listedStockCnt':
             try: out['shares'] = int(re.sub(r'[^0-9]', '', v))
             except ValueError: pass
+        if cd == 'marketValue' or k == '시총':   # e.g. "1,162조 8,654억" -> 억원
+            jo = re.search(r'([\d,]+)조', v); eok = re.search(r'([\d,]+)억', v)
+            cap_eok = (int(jo.group(1).replace(',', '')) * 10000 if jo else 0) + (int(eok.group(1).replace(',', '')) if eok else 0)
+        if cd == 'lastClosePrice':
+            try: last = float(v.replace(',', ''))
+            except ValueError: pass
+    out['mcap_eok'] = cap_eok
+    if not out['shares'] and cap_eok and last: out['shares'] = int(cap_eok * 1e8 / last)
     try:
         b = requests.get(f'https://m.stock.naver.com/api/stock/{code}/basic', headers=H, timeout=30).json()
         out['upjong'] = b.get('industryCodeName') or b.get('industryName') or (b.get('stockItemTotalInfos') and None)
@@ -84,7 +93,7 @@ def naver_item(code):
     up = re.search(r'type=upjong&(?:amp;)?no=(\d+)"[^>]*>([^<]+)</a>', t)
     sh = re.search(r'상장주식수</th>\s*<td>\s*<em>([\d,]+)</em>', t)
     r = dict(upjong=up.group(2).strip() if up else m.get('upjong'), upjong_no=int(up.group(1)) if up else m.get('upjong_no'),
-             shares=int(sh.group(1).replace(',', '')) if sh else m.get('shares'))
+             shares=int(sh.group(1).replace(',', '')) if sh else m.get('shares'), mcap_eok=m.get('mcap_eok'))
     return r
 
 def yahoo_kr(code, suffix):

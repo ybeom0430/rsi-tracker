@@ -25,7 +25,7 @@ if bad:
     print('NOT UPDATED:', '; '.join(bad)); sys.exit(1)
 try:   # a data source that returns an older last day than we already show (e.g. Yahoo's blank bar for the last day) must not move the page back
     prev = json.load(open(os.path.join(D, 'summary.json')))['rows'][0]
-    back = [k for k in ('asof_kr', 'asof_us') if prev.get(k) and s.get(k) and s[k] < prev[k]]
+    back = [k for k in ('asof_kr', 'asof_us', 'asof_kq') if prev.get(k) and s.get(k) and s[k] < prev[k]]
     if back:
         print('NOT UPDATED: last day went back', {k: (prev[k], s[k]) for k in back}); sys.exit(1)
 except (OSError, KeyError, IndexError, ValueError):
