@@ -27,6 +27,15 @@ header.top h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
 header.top .sub { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
 .status { font-size: 13px; color: var(--muted); text-align: right; }
 .status b { color: var(--fg); }
+.gsearch { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; flex-wrap: wrap; }
+.gsearch input { flex: 1 1 320px; max-width: 520px; font-size: 15px; padding: 10px 14px; border-radius: 10px; }
+.gsearch .hint { font-size: 12.5px; color: var(--muted); }
+#stock-view { display: none; margin-bottom: 16px; border: 1px solid var(--acc, #4b7bec); }
+#stock-view.on { display: block; }
+#stock-view .sv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+#stock-view h3 { margin: 18px 0 6px; font-size: 15px; }
+#stock-view .sv-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+#stock-view .sv-btns button { padding: 7px 12px; border-radius: 8px; cursor: pointer; }
 nav.main { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: 8px 0 0; border-bottom: 1px solid var(--line); }
 .mtabs { display: flex; gap: 4px; overflow-x: auto; }
 .mtab { font: inherit; border: 0; background: transparent; color: var(--muted); padding: 10px 16px 11px; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 600; font-size: 15px; }
@@ -134,6 +143,13 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
     </div>
     <div class="status" id="status">불러오는 중…</div>
   </header>
+
+  <div class="gsearch">
+    <input type="search" id="g-q" list="g-list" placeholder="종목 검색 — 이름이나 코드 (예: SK이노베이션, 097950, ADSK)" aria-label="종목 검색">
+    <datalist id="g-list"></datalist>
+    <span class="hint">고르면 그 종목의 지금 박스·신호·실전 기록·다이버전스를 한 화면에 모아 보여 줍니다.</span>
+  </div>
+  <div class="card" id="stock-view" aria-live="polite"></div>
 
   <nav class="main" aria-label="지표 선택">
     <div class="mtabs" role="tablist">
@@ -256,7 +272,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>오늘 매수 신호</h2>
         <div class="muted">장 마감 확정 종가 기준입니다. 이 신호들은 매수가와 함께 실전 기록에 저장되고, 이후 +10% 도달·손절 결과가 매일 채점됩니다. 백테스트에서 나았던 방식이 먼저 나옵니다.</div>
-        <div class="controls"><label>시장<select id="t-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label class="chk"><input type="checkbox" id="t-good"> 백테스트에서 나았던 방식만</label></div>
+        <div class="controls"><label>시장<select id="t-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>종목<input type="search" id="t-q" placeholder="이름 또는 코드"></label><label class="chk"><input type="checkbox" id="t-good"> 백테스트에서 나았던 방식만</label></div>
         <div class="cards" id="t-cards"></div>
       </div>
     </div>
@@ -274,7 +290,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>실전 기록</h2>
         <div class="muted">신호가 뜬 날의 매수가를 그대로 저장하고 결과를 매일 채점합니다(비용 차감 전). <span id="l-sum"></span></div>
-        <div class="controls"><label>시장<select id="l-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>결과<select id="l-st"><option value="">전체</option><option>진행 중</option><option>+10% 도달</option><option>손절</option><option>120일 정리</option></select></label></div>
+        <div class="controls"><label>시장<select id="l-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>결과<select id="l-st"><option value="">전체</option><option>진행 중</option><option>+10% 도달</option><option>손절</option><option>120일 정리</option></select></label><label>종목<input type="search" id="l-q" placeholder="이름 또는 코드"></label></div>
         <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">시장</th><th class="l">매수 방식 · 봉 · 설정</th><th>매수일</th><th>매수가</th><th>손절가</th><th>예측(과거)</th><th class="l">결과</th><th>손익</th><th>경과일</th></tr></thead><tbody id="l-rows"></tbody></table></div>
       </div>
     </div>
@@ -349,6 +365,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>실전 기록</h2>
         <div class="muted">구간에 새로 들어온 날 종가에 샀다고 보고 결과를 채점합니다(비용 차감 전). <span id="dl-sum"></span></div>
+        <div class="controls"><label>종목<input type="search" id="dl-q" placeholder="이름 또는 코드"></label></div>
         <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">시장</th><th class="l">봉</th><th>진입일</th><th>진입가</th><th>손절가</th><th>예측 확률</th><th class="l">결과</th><th>손익</th><th>경과일</th></tr></thead><tbody id="dl-rows"></tbody></table></div>
       </div>
     </div>
@@ -619,8 +636,8 @@ function renderSdNow() {
   });
 }
 function renderSdToday() {
-  const mk = val('t-mk'), good = val('t-good');
-  const rows = sdGroup(sdCur().filter((d) => d.state === '오늘 매수 신호' && (!mk || d.market === mk) && (!good || d.bt_verdict_all === GOOD)))
+  const mk = val('t-mk'), good = val('t-good'), q = val('t-q').trim().toLowerCase();
+  const rows = sdGroup(sdCur().filter((d) => d.state === '오늘 매수 신호' && (!mk || d.market === mk) && (!good || d.bt_verdict_all === GOOD) && matchQ(d, q)))
     .sort((a, b) => (b.bt_verdict_all === GOOD) - (a.bt_verdict_all === GOOD) || (num(b.bt_hit) || 0) - (num(a.bt_hit) || 0));
   const box = $('t-cards'); box.replaceChildren();
   if (!rows.length) { box.appendChild(el('div', 'empty', '오늘 매수 신호가 뜬 종목이 없습니다.')); return; }
@@ -648,9 +665,9 @@ function renderSdIntra() {
   });
 }
 function renderSdLog() {
-  const L = D.sdLog || [], mk = val('l-mk'), st = val('l-st'), c = L.filter((d) => d.status !== '진행 중');
+  const L = D.sdLog || [], mk = val('l-mk'), st = val('l-st'), q = val('l-q').trim().toLowerCase(), c = L.filter((d) => d.status !== '진행 중');
   $('l-sum').textContent = `기록 ${L.length}건 · 결과 확정 ${c.length}건${c.length ? ` · +10% 도달 ${fmtP(c.filter((d) => d.status === '+10% 도달').length / c.length)}` : ''}`;
-  const rows = L.filter((d) => (!mk || d.market === mk) && (!st || d.status === st)).sort((a, b) => (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : 0));
+  const rows = L.filter((d) => (!mk || d.market === mk) && (!st || d.status === st) && matchQ(d, q)).sort((a, b) => (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : 0));
   const tb = $('l-rows'); tb.replaceChildren();
   if (!rows.length) { emptyRow(tb, 10, '아직 기록이 없습니다.'); return; }
   rows.forEach((d) => {
@@ -706,8 +723,9 @@ function renderDvLog() {
   const L = dvLog(), c = L.filter((d) => d.status !== '진행 중');
   $('dl-sum').textContent = `기록 ${L.length}건 · 결과 확정 ${c.length}건${c.length ? ` · +10% 도달 ${fmtP(c.filter((d) => d.status === '+10% 도달').length / c.length)}` : ''}`;
   const tb = $('dl-rows'); tb.replaceChildren();
-  if (!L.length) { emptyRow(tb, 10, '아직 기록이 없습니다.'); return; }
-  L.slice().sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).forEach((d) => {
+  const q = val('dl-q').trim().toLowerCase(), LL = L.filter((d) => matchQ(d, q));
+  if (!LL.length) { emptyRow(tb, 10, L.length ? '조건에 맞는 기록이 없습니다.' : '아직 기록이 없습니다.'); return; }
+  LL.slice().sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).forEach((d) => {
     const tr = el('tr'); td(tr, d.name, 'l nm'); td(tr, d.market, 'l'); td(tr, d.tf, 'l'); td(tr, d.date); td(tr, price(d.close, d.market)); td(tr, price(d.stop, d.market));
     td(tr, fmtP(d.p)); td(tr, '', 'l').appendChild(statePill(d.status)); td(tr, sgn(num(d.result_ret) * 100), num(d.result_ret) >= 0 ? 'ok' : 'bad'); td(tr, String(d.result_days));
     tb.appendChild(tr);
@@ -912,9 +930,85 @@ function drawCase(mk, f, ix) {
 document.querySelectorAll('#c-span button').forEach((b) => b.addEventListener('click', () => { CS.view = null; }, true));
 document.querySelectorAll('#c-mk button').forEach((b) => b.addEventListener('click', () => { CS.view = null; }, true));
 
+
+// ---------- global stock search ----------
+const SV = { key: null };
+function stockList() {
+  const m = new Map();
+  const add = (mk, code, name) => { if (code && !m.has(mk + '|' + code)) m.set(mk + '|' + code, { mk, code: String(code), name: name || String(code) }); };
+  sdCur().forEach((d) => add(d.market, d.code, d.name)); dvCur().forEach((d) => add(d.market, d.code, d.name));
+  (D.sdLog || []).forEach((d) => add(d.market, d.code, d.name)); dvLog().forEach((d) => add(d.market, d.code, d.name));
+  [['kr', '코스피'], ['us', '미국 S&P500']].forEach(([k, mk]) => { const ix = CS.idx[k]; if (ix) ix.rows.forEach((r) => add(mk, r[0], r[1])); });
+  return [...m.values()];
+}
+function fillSearchList() {
+  const L = stockList(), dl = $('g-list');
+  if (dl.dataset.n === String(L.length)) return;
+  dl.replaceChildren(...L.map((s) => { const o = el('option'); o.value = `${s.name} (${s.code})`; o.label = s.mk; return o; })); dl.dataset.n = String(L.length);
+}
+function findStock(q) {
+  q = q.trim().toLowerCase(); if (!q) return null;
+  const L = stockList();
+  return L.find((s) => `${s.name} (${s.code})`.toLowerCase() === q) || L.find((s) => s.code.toLowerCase() === q || s.name.toLowerCase() === q)
+    || L.find((s) => s.name.toLowerCase().startsWith(q)) || L.find((s) => s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q));
+}
+function openStock(s) {
+  SV.key = s ? s.mk + '|' + s.code : null; renderStockView();
+  if (s) $('stock-view').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function svTable(heads, rows) {
+  const w = el('div', 'tw'), t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
+  heads.forEach(([h, c]) => { const x = el('th', c || '', h); hr.appendChild(x); }); th.appendChild(hr); t.append(th, tb); w.appendChild(t);
+  rows.forEach((cells) => { const tr = el('tr'); cells.forEach(([v, c]) => { const x = td(tr, typeof v === 'string' ? v : '', c || ''); if (v instanceof Node) x.appendChild(v); }); tb.appendChild(tr); });
+  return w;
+}
+function renderStockView() {
+  const box = $('stock-view'); box.replaceChildren();
+  if (!SV.key) { box.classList.remove('on'); return; }
+  box.classList.add('on');
+  const [mk, code] = SV.key.split('|'), same = (d) => d.market === mk && String(d.code) === code;
+  const sd = sdCur().filter(same).sort((a, b) => sdScore(a) - sdScore(b)), dv = dvCur().filter(same);
+  const sl = (D.sdLog || []).filter(same).sort((a, b) => (a.entry_date < b.entry_date ? 1 : -1)), dl = dvLog().filter(same);
+  const any = sd[0] || dv[0] || sl[0] || dl[0], s = stockList().find((x) => x.mk === mk && x.code === code);
+  const name = (any && any.name) || (s && s.name) || code, close = (sd[0] && sd[0].close) || (dv[0] && dv[0].close);
+  const head = el('div', 'sv-head'), left = el('div');
+  left.append(el('h2', '', `${name} (${code})`), el('div', 'muted', `${mk}${close ? ' · 최근 종가 ' + price(close, mk) : ''}`));
+  const btns = el('div', 'sv-btns');
+  const b1 = el('button', '', '지난 3년 차트로 보기'); b1.addEventListener('click', () => {
+    const k = mk === '코스피' ? 'kr' : 'us'; CS.code[k] = code; store.set('rt-c-' + k, code); CS.view = null;
+    document.querySelectorAll('#c-mk button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === k)));
+    setMain('sd'); setSub('sd', 'sd-chart'); $('sd-chart').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  const b2 = el('button', '', '닫기'); b2.addEventListener('click', () => { $('g-q').value = ''; openStock(null); });
+  btns.append(b1, b2); head.append(left, btns); box.appendChild(head);
+  // ② now
+  box.appendChild(el('h3', '', `② 트레이딩뷰 RSI 수급존 — 지금 박스 ${sd.length}개`));
+  if (sd.length) box.appendChild(svTable([['상태', 'l'], ['매수 방식 · 봉 · 설정', 'l'], ['존 (하단 ~ 상단)'], ['상단까지'], ['손절가 (폭)'], ['매수가 · 손익'], ['과거 +10% 도달'], ['판정', 'l']],
+    sd.map((d) => [[statePill(d.state), 'l'], [`${d.setup} · ${d.tf} · ${d.setting}`, 'l'], [`${price(d.zone_bottom, mk)} ~ ${price(d.zone_top, mk)}`], [sgn(d.to_top)],
+      [`${price(d.stop, mk)} (${fmtPc(d.stop_dist)})`], [d.entry ? `${price(d.entry, mk)}${isNaN(num(d.ret_now)) ? '' : ' · ' + sgn(d.ret_now)}` : '–', isNaN(num(d.ret_now)) ? '' : num(d.ret_now) >= 0 ? 'ok' : 'bad'],
+      [isNaN(num(d.bt_hit)) ? '–' : fmtP(d.bt_hit)], [verdictPill(d.bt_verdict_all), 'l']])));
+  else box.appendChild(el('div', 'muted', '지금 살아 있는 수급존이 없습니다(박스가 없거나, 손절선 아래로 내려갔거나, 오래돼서 빠짐).'));
+  box.appendChild(el('h3', '', `② 실전 기록 ${sl.length}건`));
+  if (sl.length) box.appendChild(svTable([['매수일', 'l'], ['매수 방식 · 봉 · 설정', 'l'], ['매수가'], ['손절가'], ['예측(과거)'], ['결과', 'l'], ['손익'], ['경과일']],
+    sl.map((d) => [[d.entry_date, 'l'], [`${d.setup} · ${d.tf} · ${d.setting}`, 'l'], [price(d.entry, mk)], [price(d.stop, mk)], [fmtP(d.bt_hit)], [statePill(d.status), 'l'],
+      [sgn(d.result_ret), num(d.result_ret) >= 0 ? 'ok' : 'bad'], [String(d.result_days)]])));
+  else box.appendChild(el('div', 'muted', '아직 이 종목에서 기록된 매수 신호가 없습니다.'));
+  // ①
+  box.appendChild(el('h3', '', `① 일반 RSI 다이버전스 — 지금 구간 ${dv.length}개 · 실전 기록 ${dl.length}건`));
+  if (dv.length) box.appendChild(svTable([['봉', 'l'], ['구간 진입일'], ['구간 (하단 ~ 상단)'], ['손절가 (폭)'], ['+10% 확률'], ['본전 확률']],
+    dv.map((d) => [[d.tf + (d.new_today === true ? ' · 오늘 진입' : ''), 'l'], [`${d.entry_date} (${d.days_in}일)`], [`${price(d.zone_bottom, mk)} ~ ${price(d.zone_top, mk)}`],
+      [`${price(d.stop, mk)} (${sgn(num(d.stop_dist) * 100)})`], [fmtP(d.p)], [fmtP(d.breakeven)]])));
+  if (dl.length) box.appendChild(svTable([['진입일', 'l'], ['봉', 'l'], ['진입가'], ['손절가'], ['예측 확률'], ['결과', 'l'], ['손익'], ['경과일']],
+    dl.map((d) => [[d.date, 'l'], [d.tf, 'l'], [price(d.close, mk)], [price(d.stop, mk)], [fmtP(d.p)], [statePill(d.status), 'l'], [sgn(num(d.result_ret) * 100), num(d.result_ret) >= 0 ? 'ok' : 'bad'], [String(d.result_days)]])));
+  if (!dv.length && !dl.length) box.appendChild(el('div', 'muted', '지금 다이버전스 구간 안에 있지 않고, 실전 기록도 없습니다.'));
+}
+$('g-q').addEventListener('change', () => { const s = findStock($('g-q').value); if (s) { $('g-q').value = `${s.name} (${s.code})`; openStock(s); } });
+$('g-q').addEventListener('input', () => { const v = $('g-q').value.trim(); if (/\([^()]+\)$/.test(v)) { const s = findStock(v); if (s) openStock(s); } });
+$('g-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const s = findStock($('g-q').value); if (s) { $('g-q').value = `${s.name} (${s.code})`; openStock(s); } } });
+$('g-q').addEventListener('focus', () => { Promise.all([caseIndex('kr'), caseIndex('us')]).then(fillSearchList); }, { once: true });
+
 function renderAll() {
   if (!D._ready) return;
-  renderMethods();
+  renderMethods(); fillSearchList(); if (SV.key) renderStockView();
   const on = (id) => $(id) && $(id).classList.contains('on') && $(id).closest('.main-panel').style.display !== 'none';
   const sig = new Set(sdCur().filter((d) => d.state === '오늘 매수 신호').map((d) => d.market + d.code)).size;
   $('cnt-sd-today').textContent = sig;
