@@ -77,13 +77,25 @@ def fetch_kr():
             if df is not None:
                 df = clean(df, 0.35)   # KOSPI daily limit is +-30%
                 if len(df) >= 120: px[c] = df
+    px, _ = drop_unfinished(px, pd.Series(dtype=float), 'Asia/Seoul', (15, 52))
     try:   # KRX regular-session high/low/close since NXT began (see krx_fix)
         yh = yahoo_kr(list(px)); px = {c: krx_fix(df, yh.get(c)) for c, df in px.items()}
         print('krx_fix: yahoo bars for', len(yh), 'of', len(px))
     except Exception as e:
         print('krx_fix skipped:', e)
-    idx = naver('KOSPI').Close
-    return px, names, idx
+    _, idx = drop_unfinished({}, naver('KOSPI').Close, 'Asia/Seoul', (15, 52))
+    return {c: x for c, x in px.items() if len(x) >= 120}, names, idx
+
+def drop_unfinished(px, idx, tz, close_hm):
+    """A run can start while that market is still trading (GitHub's scheduled runs are often late): drop today's bar
+    until 15 minutes after the close, so a signal is never taken on a price that can still move."""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    now = dt.datetime.now(ZoneInfo(tz)); today = pd.Timestamp(now.date())
+    if (now.hour, now.minute) >= close_hm: return px, idx
+    cut = lambda x: x[x.index.normalize() < today] if len(x) and x.index[-1].normalize() >= today else x
+    print('unfinished bar dropped:', tz, now.strftime('%Y-%m-%d %H:%M'))
+    return {c: cut(x) for c, x in px.items()}, cut(idx)
 
 def fetch_us():
     import yfinance as yf
@@ -100,7 +112,8 @@ def fetch_us():
             except KeyError: pass
     g = yf.download('^GSPC', start='2012-01-01', progress=False, auto_adjust=True)
     g.columns = g.columns.get_level_values(0)
-    return px, names, g.Close
+    px, gc = drop_unfinished(px, g.Close, 'America/New_York', (16, 15))
+    return px, names, gc
 
 def load_cache(cache):
     out = {}

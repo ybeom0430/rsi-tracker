@@ -3,6 +3,10 @@
 import json, os, subprocess, sys, tempfile, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, 'data'); S = os.path.join(ROOT, 'scripts')
+import datetime as dt
+now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+if now.weekday() >= 5 or not ((9, 0) <= (now.hour, now.minute) <= (15, 40)):   # a late scheduled run outside market hours
+    print('NOT UPDATED: outside KOSPI market hours', now.strftime('%H:%M')); sys.exit(2)
 out = tempfile.mkdtemp()
 r = subprocess.run([sys.executable, os.path.join(S, 'sd_intraday.py'), '--out', out, '--prev', os.path.join(D, 'sd_intraday.json'),
                     '--stats', os.path.join(S, 'sd_stats.json')], check=True, capture_output=True, text=True)
