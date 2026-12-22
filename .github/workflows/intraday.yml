@@ -1,8 +1,7 @@
-# 장중 신호: 평일 10~15시(한국 시간) 매시 7분 = 01~06시 UTC. 코스피 장중 시세로 data/sd_intraday.json 만 갱신합니다.
+# 장중 신호: 평일 10~15시(한국 시간) 매시 7분 = 01~06시 UTC. 코스피 장중 시세로 data/sd_intraday.json·sd_ilog.json 을 갱신합니다.
 name: 장중 신호
+# 실행은 Cloudflare Worker(rsi-tracker-cron)가 매시 7분에 눌러 줍니다(GitHub 자체 예약 실행은 꺼 둠).
 on:
-  schedule:
-    - cron: '7 1-6 * * 1-5'
   workflow_dispatch: {}
 permissions:
   contents: write
