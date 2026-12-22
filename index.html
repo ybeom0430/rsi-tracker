@@ -227,7 +227,10 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 .mygrid legend { font-size: 13px; font-weight: 700; color: var(--fg); padding: 0 6px 0 0; }
 .mygrid label.chk { display: flex; gap: 6px; align-items: center; margin: 5px 0; font-size: 14px; }
 
-/* ② comparison */
+/* ② comparison, 공통점 분석 */
+#sd-feat td .pv { display: block; white-space: nowrap; font-weight: 600; }
+#sd-feat td .pn { display: block; font-size: 11.5px; color: var(--muted); }
+#sd-feat .card h3 { font-family: var(--serif); font-size: 17px; }
 .ptab td { vertical-align: top; }
 .ptab td .pv { display: block; white-space: nowrap; font-weight: 600; }
 .ptab td .pn { display: block; font-size: 11.5px; color: var(--muted); }
@@ -288,6 +291,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <button class="stab" data-sub="sd-log">실전 기록</button>
       <button class="stab" data-sub="sd-chart">종목 차트로 보기</button>
       <button class="stab" data-sub="sd-peak">매도 타이밍 분석</button>
+      <button class="stab" data-sub="sd-feat">공통점 분석</button>
     </div>
 
     <div class="mybar" id="mybar">
@@ -463,6 +467,23 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
         <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">매수 방식 · 봉 · RSI</th><th>매수일</th><th>매수가</th><th>최고점 날 (며칠째)</th><th>최고가</th><th>최고 수익률</th><th>그날 RSI(14)</th><th class="l">지금 규칙 결과</th></tr></thead><tbody id="pr-rows"></tbody></table></div>
         <div class="muted small" id="pr-count" style="margin-top:6px"></div>
       </div>
+    </div>
+
+
+    <div class="panel" id="sd-feat">
+      <div class="card">
+        <h2>+10% 간 매매에는 어떤 공통점이 있었나</h2>
+        <div class="muted">매수 신호가 난 날의 모습(그날 RSI, 직전 낙폭, 거래량, 갭, 추세, 손절폭 등)을 구간으로 나눠, 구간마다 결과가 평균과 얼마나 달랐는지 봅니다. 우연히 맞아떨어진 "가짜 공통점"을 걸러 내려고 <b>2024년까지(찾기)</b>와 <b>2025년~(확인)</b>을 따로 계산합니다. 두 기간에서 같은 방향으로 평균과 다르면 <span class="pill p-vg">두 기간 모두</span> 표시가 붙습니다. 실전 기록이 쌓이면 마지막 칸이 채워집니다.</div>
+        <div class="controls">
+          <div class="seg" id="fx-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
+          <label>매수 방식<select id="fx-su"><option>전체</option><option>상단 돌파</option><option>존 진입 (알림)</option><option>수요존 되돌림</option><option>공급존 돌파 후 되돌림</option><option>과매도 확정 즉시</option><option>스프링 (이탈 후 회복)</option></select></label>
+          <div class="seg" id="fx-met"><button data-v="dd" aria-pressed="true">같은 날 다른 종목 대비</button><button data-v="hit">+10% 도달률</button></div>
+        </div>
+        <div class="note">읽기 전에: <b>+10% 도달률</b>만 보면 손절폭이 넓을수록(박스가 클수록) 훨씬 높게 나옵니다. 손절선이 멀면 +10%에 먼저 닿을 시간이 많기 때문이라, 그 자체가 좋은 신호라는 뜻은 아닙니다. 그래서 기본은 <b>같은 날 다른 종목을 같은 손절폭으로 산 경우보다 매매당 몇 %p 더 벌었나</b>로 봅니다. 이 값이 평균보다 두 기간 모두 높아야 진짜 공통점에 가깝습니다.</div>
+        <div id="fx-base" class="muted" style="margin:8px 0"></div>
+      </div>
+      <div id="fx-list"></div>
+      <div class="card" id="fx-read"></div>
     </div>
 
     <div class="panel" id="sd-chart">
@@ -682,7 +703,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 'use strict';
 // ---------- data ----------
 const FILES = { summary: 'summary.json', current: 'current.json', log: 'log.json', calBt: 'calibration_bt.json', calLive: 'calibration_live.json',
-  sdCur: 'sd_current.json', sdLog: 'sd_log.json', sdILog: 'sd_ilog.json', sdIntra: 'sd_intraday.json', sdBt: 'sd_bt.json', proBt: 'pro_bt.json', peakBt: 'peak_bt.json', sdCal: 'sd_calib_bt.json' };
+  sdCur: 'sd_current.json', sdLog: 'sd_log.json', sdILog: 'sd_ilog.json', sdIntra: 'sd_intraday.json', sdBt: 'sd_bt.json', proBt: 'pro_bt.json', peakBt: 'peak_bt.json', featBt: 'feat_bt.json', sdCal: 'sd_calib_bt.json' };
 const D = {};
 const num = (v) => (v === null || v === undefined || v === '' ? NaN : +v);
 const fmtP = (v, d = 1) => (isNaN(num(v)) ? '–' : (num(v) * 100).toFixed(d) + '%');           // fraction -> %
@@ -1505,6 +1526,62 @@ function renderPeakRecent() {
   });
 }
 
+
+// ---------- ① 공통점 분석 ----------
+function fxBin(f, v, mk) {
+  if (v === null || v === undefined || v === '' || (typeof v === 'number' && isNaN(v))) return null;
+  if (!f.edges) return v === true ? f.labels[0] : v === false ? f.labels[1] : null;
+  const e = Array.isArray(f.edges) ? f.edges : f.edges[mk === '코스피' ? 'kr' : 'us'], lb = Array.isArray(f.labels) ? f.labels : f.labels[mk === '코스피' ? 'kr' : 'us'];
+  const x = +v; for (let i = 0; i < lb.length; i++) { const lo = e[i] === null ? -Infinity : e[i], hi = e[i + 1] === null ? Infinity : e[i + 1]; if (x >= lo && x < hi) return lb[i]; }
+  return null;
+}
+function renderFeat() {
+  const J = D._featMeta, R = D.featBt || [];
+  const box = $('fx-list'); box.replaceChildren();
+  if (!J) { box.appendChild(el('div', 'card empty', '분석 자료를 불러오지 못했습니다.')); return; }
+  const mk = segVal('fx-mk') || '코스피', su = val('fx-su') || '전체', met = segVal('fx-met') || 'dd';
+  const base = {}; (J.base || []).filter((b) => b.market === mk && b.setup === su).forEach((b) => (base[b.per] = b));
+  const bf = base.find, bc = base.check;
+  $('fx-base').textContent = bf && bc ? `${mk} · ${su} 평균 — 찾기: ${bf.n.toLocaleString()}건, +10% 도달 ${fmtP(bf.hit)}, 같은 날 대비 ${sgn(bf.dd, 2)} / 확인: ${bc.n.toLocaleString()}건, +10% 도달 ${fmtP(bc.hit)}, 같은 날 대비 ${sgn(bc.dd, 2)}` : '';
+  // live (closed records)
+  const live = (D.sdLog || []).filter((d) => d.market === mk && (su === '전체' || d.setup === su) && d.status !== '진행 중');
+  const liveVal = { stop_dist: (d) => d.stop_dist, px: (d) => d.entry };
+  const liveHitAll = live.length ? live.filter((d) => d.status === '+10% 도달').length / live.length : NaN;
+  const found = [];
+  J.feats.forEach((f) => {
+    const card = el('div', 'card'); card.appendChild(el('h3', '', f.label)); card.lastChild.style.marginTop = '0';
+    const t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
+    [['구간', 'l'], ['찾기 (2024년까지)'], ['확인 (2025년~)'], ['실전 기록'], ['', 'l']].forEach(([h, c]) => hr.appendChild(el('th', c || '', h)));
+    th.appendChild(hr); t.append(th, tb);
+    const lbs = Array.isArray(f.labels) ? f.labels : f.labels[mk === '코스피' ? 'kr' : 'us'];
+    lbs.forEach((lb) => {
+      const g = (per) => R.find((r) => r.market === mk && r.setup === su && r.feature === f.key && r.bin === lb && r.per === per);
+      const a = g('find'), b = g('check'); const tr = el('tr'); td(tr, lb, 'l nm');
+      const cell = (r, bs) => { const c = td(tr, ''); if (!r || !bs) { c.textContent = '–'; return null; }
+        const diff = met === 'dd' ? r.dd - bs.dd : (r.hit - bs.hit) * 100;
+        c.appendChild(el('span', 'pv ' + (diff > 0 ? 'ok' : diff < 0 ? 'bad' : ''), met === 'dd' ? `${sgn(diff, 2).replace('%', '%p')}` : `${diff >= 0 ? '+' : ''}${diff.toFixed(1)}%p`));
+        c.appendChild(el('span', 'pn', `${r.n.toLocaleString()}건 · 도달 ${fmtP(r.hit)}`)); return diff; };
+      const da = cell(a, bf), db = cell(b, bc);
+      const lv = live.filter((d) => fxBin(f, liveVal[f.key] ? liveVal[f.key](d) : d[f.key], mk) === lb);
+      const lc = td(tr, ''); if (lv.length) { const h = lv.filter((d) => d.status === '+10% 도달').length / lv.length;
+        lc.appendChild(el('span', 'pv', fmtP(h))); lc.appendChild(el('span', 'pn', `${lv.length}건 · 평균 ${fmtP(liveHitAll)}`)); } else lc.textContent = '–';
+      const tag = td(tr, '', 'l'); const thr = met === 'dd' ? 0.25 : 2;
+      if (da !== null && db !== null && b.n >= 300 && Math.sign(da) === Math.sign(db) && Math.abs(da) >= thr && Math.abs(db) >= thr) {
+        tag.appendChild(pill(da > 0 ? '두 기간 모두 ↑' : '두 기간 모두 ↓', da > 0 ? 'p-vg' : 'p-vb')); found.push([f.label, lb, da, db]); }
+      tb.appendChild(tr);
+    });
+    const w = el('div', 'tw'); w.style.maxHeight = 'none'; w.appendChild(t); card.appendChild(w); box.appendChild(card);
+  });
+  const rd = $('fx-read'); rd.replaceChildren(el('h2', '', `${mk} · ${su}: 두 기간 모두 같은 방향이었던 것`));
+  const ul = el('ul'); ul.style.margin = '6px 0 0 18px';
+  const up = found.filter((x) => x[2] > 0), dn = found.filter((x) => x[2] < 0), u = met === 'dd' ? '%p' : '%p (도달률)';
+  if (!found.length) ul.appendChild(el('li', '', '두 기간 모두에서 평균과 확실히 다른 구간이 없습니다. 이 조건으로는 공통점이라 할 만한 게 보이지 않습니다.'));
+  if (up.length) ul.appendChild(el('li', '', '평균보다 나았던 것: ' + up.map((x) => `${x[0]} ${x[1]} (${x[2] > 0 ? '+' : ''}${x[2].toFixed(2)} / ${x[3] > 0 ? '+' : ''}${x[3].toFixed(2)}${u})`).join(', ')));
+  if (dn.length) ul.appendChild(el('li', '', '평균보다 못했던 것: ' + dn.map((x) => `${x[0]} ${x[1]} (${x[2].toFixed(2)} / ${x[3].toFixed(2)}${u})`).join(', ')));
+  ul.appendChild(el('li', '', `실전 기록: 결과가 확정된 ${live.length}건. 구간마다 수백 건씩 쌓여야 과거 결과와 비교할 수 있습니다. 확정될 때마다 이 화면이 자동으로 채워집니다.`));
+  rd.appendChild(ul);
+}
+
 function renderAll() {
   if (!D._ready) return;
   renderMethods(); fillSearchList(); if (SV.key) renderStockView();
@@ -1516,12 +1593,12 @@ function renderAll() {
   $('cnt-p-intra').textContent = new Set((D.sdIntra || []).filter((d) => d.date === kstToday() && d.state !== '사라짐' && proOk(d)).map((d) => d.code)).size;
   $('cnt-sd-intra').textContent = new Set((D.sdIntra || []).filter((d) => d.date === kstToday() && d.state !== '사라짐' && myOk(d)).map((d) => d.code)).size;
   $('cnt-dv-today').textContent = new Set(dvCur().filter((d) => d.new_today === true).map((d) => d.market + d.code)).size;
-  const R = { 'p-sum': renderProSum, 'p-today': () => renderSdToday('pt', proOk), 'p-intra': () => renderSdIntra('pi', proOk), 'p-log': () => renderSdLog('pl', proOk), 'sd-sum': renderSdSummary, 'sd-now': renderSdNow, 'sd-today': renderSdToday, 'sd-intra': renderSdIntra, 'sd-log': renderSdLog, 'sd-chart': renderCase, 'sd-peak': () => { renderPeak(); renderPeakRecent(); },
+  const R = { 'p-sum': renderProSum, 'p-today': () => renderSdToday('pt', proOk), 'p-intra': () => renderSdIntra('pi', proOk), 'p-log': () => renderSdLog('pl', proOk), 'sd-sum': renderSdSummary, 'sd-now': renderSdNow, 'sd-today': renderSdToday, 'sd-intra': renderSdIntra, 'sd-log': renderSdLog, 'sd-chart': renderCase, 'sd-peak': () => { renderPeak(); renderPeakRecent(); }, 'sd-feat': renderFeat,
     'dv-sum': renderDvSummary, 'dv-now': renderDvNow, 'dv-today': renderDvToday, 'dv-log': renderDvLog, 'both-p': renderBoth };
   Object.entries(R).forEach(([id, fn]) => { if (on(id)) { try { fn(); } catch (e) { console.error(id, e); } } });
 }
 Promise.all(Object.entries(FILES).map(([k, f]) => fetch('data/' + f, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  .then((j) => { D[k] = j ? (Array.isArray(j) ? j : j.rows || []) : null; if (k === 'peakBt' && j) D._peakMeta = j; }))).then(() => {
+  .then((j) => { D[k] = j ? (Array.isArray(j) ? j : j.rows || []) : null; if (k === 'peakBt' && j) D._peakMeta = j; if (k === 'featBt' && j) D._featMeta = j; }))).then(() => {
   D._ready = true;
   const s = (D.summary || [])[0];
   $('status').innerHTML = '';
