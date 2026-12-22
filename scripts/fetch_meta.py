@@ -22,6 +22,31 @@ def get(url, enc='euc-kr', tries=3):
         time.sleep(1 + i)
     return ''
 
+def kosdaq_top_mobile(n=150):
+    """Naver mobile API (JSON), list by market value."""
+    out = []
+    for page in range(1, 4):
+        try:
+            j = requests.get(f'https://m.stock.naver.com/api/stocks/marketValue/KOSDAQ?page={page}&pageSize=100', headers=H, timeout=30).json()
+        except Exception as e:
+            print('mobile list failed:', e); break
+        for it in j.get('stocks', []):
+            code, name = it.get('itemCode'), it.get('stockName', '')
+            if not code or '스팩' in name or it.get('stockEndType', 'stock') not in ('stock', None): continue
+            out.append((code, name))
+        if len(out) >= n: break
+    return out[:n]
+
+def kosdaq_top_yahoo(n=150):
+    try:
+        import yfinance as yf
+        from yfinance import EquityQuery
+        r = yf.screen(EquityQuery('eq', ['exchange', 'KOE']), sortField='intradaymarketcap', sortAsc=False, size=250)
+        out = [(q['symbol'].split('.')[0], q.get('shortName') or q.get('longName') or q['symbol']) for q in r.get('quotes', []) if q['symbol'].endswith('.KQ')]
+        return out[:n]
+    except Exception as e:
+        print('yahoo screen failed:', e); return []
+
 def kosdaq_top(n=150):
     out = []
     for page in range(1, 6):
@@ -32,20 +57,71 @@ def kosdaq_top(n=150):
         if len(out) >= n: break
     return out[:n]
 
+def naver_mobile(code):
+    """Naver mobile API: industry and listed shares."""
+    out = dict(upjong=None, upjong_no=None, shares=None)
+    try:
+        j = requests.get(f'https://m.stock.naver.com/api/stock/{code}/integration', headers=H, timeout=30).json()
+    except Exception:
+        return out
+    out['upjong_no'] = j.get('industryCode')
+    for it in j.get('totalInfos', []) or []:
+        k, v = it.get('key', ''), str(it.get('value', ''))
+        if '상장주식' in k or it.get('code') == 'listedStockCnt':
+            try: out['shares'] = int(re.sub(r'[^0-9]', '', v))
+            except ValueError: pass
+    try:
+        b = requests.get(f'https://m.stock.naver.com/api/stock/{code}/basic', headers=H, timeout=30).json()
+        out['upjong'] = b.get('industryCodeName') or b.get('industryName') or (b.get('stockItemTotalInfos') and None)
+    except Exception:
+        pass
+    return out
+
 def naver_item(code):
+    m = naver_mobile(code)
+    if m.get('upjong') and m.get('shares'): return m
     t = get(f'https://finance.naver.com/item/main.naver?code={code}')
     up = re.search(r'type=upjong&(?:amp;)?no=(\d+)"[^>]*>([^<]+)</a>', t)
     sh = re.search(r'상장주식수</th>\s*<td>\s*<em>([\d,]+)</em>', t)
-    return dict(upjong=up.group(2).strip() if up else None, upjong_no=int(up.group(1)) if up else None,
-                shares=int(sh.group(1).replace(',', '')) if sh else None)
+    r = dict(upjong=up.group(2).strip() if up else m.get('upjong'), upjong_no=int(up.group(1)) if up else m.get('upjong_no'),
+             shares=int(sh.group(1).replace(',', '')) if sh else m.get('shares'))
+    return r
+
+def yahoo_kr(code, suffix):
+    try:
+        import yfinance as yf
+        t = yf.Ticker(code + suffix); i = {}
+        try: i = t.info or {}
+        except Exception: pass
+        sh = None
+        try: sh = int(t.fast_info['shares'])
+        except Exception: sh = i.get('sharesOutstanding')
+        return dict(y_sector=i.get('sector'), y_industry=i.get('industry'), y_shares=sh)
+    except Exception:
+        return dict(y_sector=None, y_industry=None, y_shares=None)
 
 def main():
     kr_names = json.load(open(os.path.join(HERE, 'kr_universe.json')))
+    # debug: what each source answers for one stock
+    try:
+        print('mobile integration sample:', str(requests.get('https://m.stock.naver.com/api/stock/005930/integration', headers=H, timeout=30).text)[:600])
+        print('mobile basic sample:', str(requests.get('https://m.stock.naver.com/api/stock/005930/basic', headers=H, timeout=30).text)[:600])
+    except Exception as e: print('mobile sample failed', e)
     kq = kosdaq_top(150)
+    print('kosdaq desktop:', len(kq))
+    if len(kq) < 120: kq = kosdaq_top_mobile(150); print('kosdaq mobile:', len(kq))
+    if len(kq) < 120: kq = kosdaq_top_yahoo(150); print('kosdaq yahoo:', len(kq))
     kr = {c: dict(name=n, mkt='코스피') for c, n in kr_names.items()}
     for c, n in kq: kr.setdefault(c, dict(name=n, mkt='코스닥'))
     with ThreadPoolExecutor(6) as ex:
         for c, info in zip(list(kr), ex.map(naver_item, list(kr))): kr[c].update(info)
+    if sum(1 for v in kr.values() if v.get('upjong')) < 700 or sum(1 for v in kr.values() if v.get('shares')) < 700:   # Yahoo as a fallback
+        with ThreadPoolExecutor(6) as ex:
+            res = ex.map(lambda c: yahoo_kr(c, '.KS' if kr[c]['mkt'] == '코스피' else '.KQ'), list(kr))
+            for c, y in zip(list(kr), res):
+                kr[c].update({k: v for k, v in y.items() if v is not None})
+                if not kr[c].get('shares') and y.get('y_shares'): kr[c]['shares'] = y['y_shares']
+    print('kr sample:', list(kr.items())[:2])
     sp = pd.read_html(io.StringIO(get('https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', enc='utf-8')))[0]
     us = {s.replace('.', '-'): dict(name=n, sector=g, sub=sb) for s, n, g, sb in zip(sp.Symbol, sp.Security, sp['GICS Sector'], sp['GICS Sub-Industry'])}
     import yfinance as yf
@@ -55,7 +131,7 @@ def main():
     with ThreadPoolExecutor(6) as ex:
         for t, s in zip(list(us), ex.map(shares, list(us))): us[t]['shares'] = s
     out = dict(asof=dt.date.today().isoformat(), kq150=[c for c, _ in kq], kr=kr, us=us)
-    ok_kr = sum(1 for v in kr.values() if v.get('upjong')); ok_us = sum(1 for v in us.values() if v.get('shares'))
+    ok_kr = sum(1 for v in kr.values() if v.get('upjong') or v.get('y_sector')); ok_us = sum(1 for v in us.values() if v.get('shares'))
     print(json.dumps(dict(kosdaq=len(kq), kr=len(kr), kr_with_upjong=ok_kr, us=len(us), us_with_shares=ok_us), ensure_ascii=False))
     if len(kq) < 120 or ok_kr < 700 or len(us) < 450:
         raise SystemExit('meta NOT written: too little data')
