@@ -40,6 +40,9 @@ tr.det-x .tw { max-height: 360px; }
 .mygrid fieldset { border: 1px solid var(--line, rgba(127,127,127,.3)); border-radius: 10px; padding: 8px 12px; margin: 0; }
 .mygrid legend { font-size: 12.5px; color: var(--muted); padding: 0 4px; }
 .mygrid label.chk { display: flex; margin: 4px 0; }
+.ptab td .pv { display: block; white-space: nowrap; }
+.ptab td .pn { display: block; font-size: 11.5px; color: var(--muted); }
+.ptab td.best { outline: 2px solid var(--ok); outline-offset: -2px; border-radius: 6px; }
 .gsearch { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; flex-wrap: wrap; }
 .gsearch input { flex: 1 1 320px; max-width: 520px; font-size: 15px; padding: 10px 14px; border-radius: 10px; }
 .gsearch .hint { font-size: 12.5px; color: var(--muted); }
@@ -177,6 +180,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
   <nav class="main" aria-label="지표 선택">
     <div class="mtabs" role="tablist">
       <button class="mtab" role="tab" data-main="sd">② 트레이딩뷰 RSI 수급존<small>RSI Based Automatic Supply and Demand</small></button>
+      <button class="mtab" role="tab" data-main="pro">④ 수급존 + 조건<small>②에 추세·거래량 조건을 붙인 것</small></button>
       <button class="mtab" role="tab" data-main="dv">① 일반 RSI 다이버전스<small>트레이딩뷰 기본 RSI Divergence 설정</small></button>
       <button class="mtab" role="tab" data-main="both">③ 두 지표 함께<small>①과 ②에 동시에 잡힌 종목</small></button>
       <button class="mtab" role="tab" data-main="guide">읽는 법<small>용어·규칙·한계</small></button>
@@ -362,6 +366,67 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
   </section>
 
   <!-- ① divergence -->
+  <section class="main-panel" data-main="pro">
+    <div class="stabs" role="tablist">
+      <button class="stab" data-sub="p-sum">요약 · 조건 비교</button>
+      <button class="stab" data-sub="p-today">오늘 매수 신호 <span class="cnt" id="cnt-p-today">0</span></button>
+      <button class="stab" data-sub="p-intra">장중 신호 <span class="cnt" id="cnt-p-intra">0</span></button>
+      <button class="stab" data-sub="p-log">실전 기록</button>
+    </div>
+    <div class="mybar on" id="pro-bar">
+      <b>④ 조건</b>
+      <label class="chk"><input type="checkbox" id="pro-vol"> 거래량 조건: 매수일 거래량이 직전 20일 평균의</label>
+      <select id="pro-vt"><option value="1.5">1.5배</option><option value="2">2배</option><option value="3">3배</option></select><span class="small muted">이상</span>
+      <label class="chk"><input type="checkbox" id="pro-trend"> 추세 필터: 종가가 200일 이동평균 위</label>
+      <span class="mysum" id="pro-sum"></span>
+    </div>
+
+    <div class="panel" id="p-sum">
+      <div class="card">
+        <h2>조건을 붙였을 때 vs 안 붙였을 때</h2>
+        <div class="muted">②의 6가지 매수 방식에 전문가들이 많이 쓰는 두 조건을 붙여, 같은 기간·같은 규칙(목표 +10%, 손절, 120일)으로 다시 셌습니다. 각 칸: <b>+10% 도달률 · 매매당 손익</b>(비용 차감), 아래는 <b>같은 날 다른 종목을 같은 손절폭으로 산 경우</b>와 비교한 판정입니다. RSI 7·14·21·28 합산.</div>
+        <ul class="muted small" style="margin:8px 0 0 18px">
+          <li><b>거래량 조건</b>: 신호가 난 날 거래량이 직전 20일 평균의 1.5배 이상. 수요존 되돌림·공급존 돌파 후 되돌림은 장중에 지정가로 사는 방식이라 그날 거래량을 미리 알 수 없어서 <u>거래량 조건 없이 통과</u>시킵니다.</li>
+          <li><b>추세 필터</b>: 매수일 종가가 200일 이동평균 위(되돌림 두 방식은 전날 종가 기준).</li>
+          <li><b>200일선 아래</b>: 추세 필터의 반대(참고용) — 추세 필터가 정말 도움이 되는지 비교하려고 넣었습니다.</li>
+        </ul>
+        <div class="controls"><div class="seg" id="p-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
+          <div class="seg" id="p-per"><button data-v="all" aria-pressed="true">과거 전체</button><button data-v="recent">2025.7~ 최근</button></div></div>
+        <div class="tw"><table class="ptab"><thead><tr><th class="l">매수 방식</th><th class="l">봉</th><th>조건 없음 (②)</th><th>거래량 조건</th><th>추세 필터</th><th>추세 + 거래량</th><th>200일선 아래 (참고)</th></tr></thead><tbody id="p-rows"></tbody></table></div>
+        <div class="muted small" id="p-note" style="margin-top:6px"></div>
+      </div>
+      <div class="card" id="p-read"></div>
+    </div>
+
+    <div class="panel" id="p-today">
+      <div class="card">
+        <h2>오늘 매수 신호 (④ 조건 통과)</h2>
+        <div class="muted">②의 오늘 매수 신호 중 위 ④ 조건을 통과한 것만 보여 줍니다. 카드 아래 "추세 · 거래량"에 그 신호의 200일선 위/아래와 거래량 배수가 나옵니다.</div>
+        <div class="controls"><label>시장<select id="pt-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>종목<input type="search" id="pt-q" placeholder="이름 또는 코드"></label><label class="chk"><input type="checkbox" id="pt-good"> 백테스트에서 나았던 방식만</label></div>
+        <div class="cards" id="pt-cards"></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-intra">
+      <div class="card">
+        <h2>장중 신호 (④ 조건 통과, 잠정)</h2>
+        <div class="muted">장중 신호는 그날 거래량이 아직 다 쌓이지 않아 거래량 배수가 실제보다 작게 나옵니다. 그래서 장중에는 거래량 조건을 통과하지 못한 신호도 장 마감 때 통과할 수 있습니다. <span id="pi-when"></span></div>
+        <div class="controls"><label class="chk"><input type="checkbox" id="pi-good"> 백테스트에서 나았던 방식만</label><label class="chk"><input type="checkbox" id="pi-gone"> 사라진 신호도 보기</label></div>
+        <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">매수 방식 · 봉</th><th>처음 잡힌 시각</th><th>매수 기준가</th><th>마지막 확인가</th><th>손절가 (폭)</th><th>과거 +10% 도달</th><th class="l">상태</th></tr></thead><tbody id="pi-rows"></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-log">
+      <div class="card">
+        <h2>실전 기록 (④ 조건 통과)</h2>
+        <div class="muted">모든 신호는 매수일의 200일선 위/아래와 거래량 배수를 함께 저장합니다. 그래서 위 조건을 바꾸면 <u>지난 기록까지 그 조건으로</u> 다시 걸러 성적을 볼 수 있습니다. <span id="pl-sum"></span></div>
+        <div class="controls"><label>시장<select id="pl-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>결과<select id="pl-st"><option value="">전체</option><option>진행 중</option><option>+10% 도달</option><option>손절</option><option>120일 정리</option></select></label><label>종목<input type="search" id="pl-q" placeholder="이름 또는 코드"></label><label>기록 종류<select id="pl-src"><option value="close">종가 확정 신호</option><option value="intra">장중 첫 신호 (코스피)</option></select></label></div>
+        <div class="kpis" id="pl-kpis"></div>
+        <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">시장</th><th class="l">매수 방식 · 봉 · 설정</th><th>매수일</th><th>매수가</th><th>손절가</th><th>예측(과거)</th><th class="l">결과</th><th>손익</th><th>경과일</th><th class="l" id="pl-extra">추세 · 거래량</th></tr></thead><tbody id="pl-rows"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
   <section class="main-panel" data-main="dv">
     <div class="stabs" role="tablist">
       <button class="stab" data-sub="dv-sum">요약</button>
@@ -494,7 +559,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
 'use strict';
 // ---------- data ----------
 const FILES = { summary: 'summary.json', current: 'current.json', log: 'log.json', calBt: 'calibration_bt.json', calLive: 'calibration_live.json',
-  sdCur: 'sd_current.json', sdLog: 'sd_log.json', sdILog: 'sd_ilog.json', sdIntra: 'sd_intraday.json', sdBt: 'sd_bt.json', sdCal: 'sd_calib_bt.json' };
+  sdCur: 'sd_current.json', sdLog: 'sd_log.json', sdILog: 'sd_ilog.json', sdIntra: 'sd_intraday.json', sdBt: 'sd_bt.json', proBt: 'pro_bt.json', sdCal: 'sd_calib_bt.json' };
 const D = {};
 const num = (v) => (v === null || v === undefined || v === '' ? NaN : +v);
 const fmtP = (v, d = 1) => (isNaN(num(v)) ? '–' : (num(v) * 100).toFixed(d) + '%');           // fraction -> %
@@ -698,27 +763,27 @@ function renderSdNow() {
     tb.appendChild(tr);
   });
 }
-function renderSdToday() {
-  const mk = val('t-mk'), good = val('t-good'), q = val('t-q').trim().toLowerCase();
-  const rows = sdGroup(sdCur().filter((d) => d.state === '오늘 매수 신호' && (!mk || d.market === mk) && (!good || d.bt_verdict_all === GOOD) && matchQ(d, q) && myOk(d)))
+function renderSdToday(px = 't', ok = myOk) {
+  const mk = val(px + '-mk'), good = val(px + '-good'), q = val(px + '-q').trim().toLowerCase();
+  const rows = sdGroup(sdCur().filter((d) => d.state === '오늘 매수 신호' && (!mk || d.market === mk) && (!good || d.bt_verdict_all === GOOD) && matchQ(d, q) && ok(d)))
     .sort((a, b) => (b.bt_verdict_all === GOOD) - (a.bt_verdict_all === GOOD) || (num(b.bt_hit) || 0) - (num(a.bt_hit) || 0));
-  const box = $('t-cards'); box.replaceChildren();
+  const box = $(px + '-cards'); box.replaceChildren();
   if (!rows.length) { box.appendChild(el('div', 'empty', '오늘 매수 신호가 뜬 종목이 없습니다.')); return; }
   rows.forEach((d) => {
     const c = el('div', 'sc'), t = el('div', 't'); t.appendChild(el('span', '', d.name)); t.appendChild(verdictPill(d.bt_verdict_all)); c.appendChild(t);
     c.appendChild(el('div', 'm', `${d.market} · ${d.setup} · ${d.tf} · ${d.setting}${d._n > 1 ? ` · 존 ${d._n}개` : ''}`));
     [['매수가', price(d.entry, d.market)], ['존', `${price(d.zone_bottom, d.market)} ~ ${price(d.zone_top, d.market)}`], ['손절가 (폭)', `${price(d.stop, d.market)} (${fmtPc(d.stop_dist)})`],
-     ['목표가 (+10%)', price(num(d.entry) * 1.1, d.market)], ['과거 +10% 도달', fmtP(d.bt_hit)]].forEach(([k, v]) => { const r = el('div', 'r'); r.appendChild(el('span', '', k)); r.appendChild(el('span', '', v)); c.appendChild(r); });
+     ['목표가 (+10%)', price(num(d.entry) * 1.1, d.market)], ['과거 +10% 도달', fmtP(d.bt_hit)]].concat(px === 't' ? [] : [['추세 · 거래량', proTag(d)]]).forEach(([k, v]) => { const r = el('div', 'r'); r.appendChild(el('span', '', k)); r.appendChild(el('span', '', v)); c.appendChild(r); });
     box.appendChild(c);
   });
 }
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-function renderSdIntra() {
-  const all = (D.sdIntra || []).filter((d) => d.date === kstToday() && myOk(d)), good = val('i-good'), gone = val('i-gone');
+function renderSdIntra(px = 'i', ok = myOk) {
+  const all = (D.sdIntra || []).filter((d) => d.date === kstToday() && ok(d)), good = val(px + '-good'), gone = val(px + '-gone');
   const live = all.filter((d) => d.state !== '사라짐');
-  $('i-when').textContent = all.length ? `마지막 확인 오늘 ${all.map((d) => d.last_seen || d.first_seen).sort().pop()} · 신호 ${new Set(live.map((d) => d.code)).size}종목` : '오늘은 아직 장중 확인 기록이 없습니다.';
+  $(px + '-when').textContent = all.length ? `마지막 확인 오늘 ${all.map((d) => d.last_seen || d.first_seen).sort().pop()} · 신호 ${new Set(live.map((d) => d.code)).size}종목` : '오늘은 아직 장중 확인 기록이 없습니다.';
   const rows = all.filter((d) => (gone || d.state !== '사라짐') && (!good || d.bt_verdict_all === GOOD)).sort((a, b) => (a.state === '사라짐') - (b.state === '사라짐') || (a.first_seen < b.first_seen ? 1 : -1));
-  const tb = $('i-rows'); tb.replaceChildren();
+  const tb = $(px + '-rows'); tb.replaceChildren();
   if (!rows.length) { emptyRow(tb, 8, '지금 조건에 맞는 장중 신호가 없습니다.'); return; }
   rows.forEach((d) => {
     const tr = el('tr'); td(tr, d.name, 'l nm'); td(tr, `${d.setup} · ${d.tf} · ${d.setting}`, 'l'); td(tr, d.first_seen);
@@ -727,28 +792,28 @@ function renderSdIntra() {
     tb.appendChild(tr);
   });
 }
-function renderSdLog() {
-  const intra = val('l-src') === 'intra', src = (intra ? D.sdILog : D.sdLog) || [];
-  const L = src.filter(myOk), mk = val('l-mk'), st = val('l-st'), q = val('l-q').trim().toLowerCase();
+function renderSdLog(px = 'l', ok = myOk) {
+  const intra = val(px + '-src') === 'intra', src = (intra ? D.sdILog : D.sdLog) || [];
+  const L = src.filter(ok), mk = val(px + '-mk'), st = val(px + '-st'), q = val(px + '-q').trim().toLowerCase();
   const rows = L.filter((d) => (!mk || d.market === mk) && (!st || d.status === st) && matchQ(d, q)).sort((a, b) => (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : 0) || ((a.first_seen || '') < (b.first_seen || '') ? 1 : -1));
   const c = rows.filter((d) => d.status !== '진행 중'), hit = c.filter((d) => d.status === '+10% 도달');
   const avg = (a, f) => (a.length ? a.reduce((s, d) => s + num(f(d)), 0) / a.length : NaN);
-  $('l-sum').textContent = `${intra ? '장중 첫 신호' : '종가 확정 신호'} · ${MY.on ? '내 설정 적용 중 · ' : ''}전체 기록 ${src.length}건 중 ${rows.length}건 표시`;
-  const kp = $('l-kpis'); kp.replaceChildren();
+  $(px + '-sum').textContent = `${intra ? '장중 첫 신호' : '종가 확정 신호'} · ${px === 'l' ? (MY.on ? '내 설정 적용 중 · ' : '') : '④ 조건 적용 · '}전체 기록 ${src.length}건 중 ${rows.length}건 표시`;
+  const kp = $(px + '-kpis'); kp.replaceChildren();
   const k = (l, v, sub, cls) => { const b = el('div', 'kpi'); b.append(el('div', 'l', l), el('div', 'v ' + (cls || ''), v), el('div', 's', sub)); kp.appendChild(b); };
   k('기록', `${rows.length}건`, `결과 확정 ${c.length} · 진행 중 ${rows.length - c.length}`);
   k('+10% 도달', c.length ? fmtP(hit.length / c.length) : '아직 없음', c.length ? `확정 ${c.length}건 중 ${hit.length}건 · 예측 평균 ${fmtP(avg(c, (d) => d.bt_hit))}` : '결과가 확정되면 표시');
   const ar = avg(c, (d) => d.result_ret); k('확정된 매매 평균 손익', c.length ? sgn(ar, 2) : '–', '비용 차감 전', ar > 0 ? 'ok' : ar < 0 ? 'bad' : '');
   if (intra) { const cf = rows.filter((d) => d.confirmed !== null && d.confirmed !== undefined); k('종가까지 유지', cf.length ? fmtP(cf.filter((d) => d.confirmed).length / cf.length) : '–', `장중에 잡힌 신호 중 그날 종가에도 신호였던 비율 (${cf.length}건)`); }
   else { const op = rows.filter((d) => d.status === '진행 중'); const ao = avg(op, (d) => d.result_ret); k('진행 중 평균 손익', op.length ? sgn(ao, 2) : '–', `${op.length}건 · 지금 종가 기준`, ao > 0 ? 'ok' : ao < 0 ? 'bad' : ''); }
-  $('l-extra').textContent = intra ? '처음 잡힌 시각 · 종가 확정' : '비고';
-  const tb = $('l-rows'); tb.replaceChildren();
+  $(px + '-extra').textContent = (intra ? '처음 잡힌 시각 · 종가 확정' : px === 'l' ? '비고' : '') + (px === 'l' ? '' : (intra ? ' · ' : '') + '추세 · 거래량');
+  const tb = $(px + '-rows'); tb.replaceChildren();
   if (!rows.length) { emptyRow(tb, 11, src.length ? '지금 조건(내 설정 포함)에 맞는 기록이 없습니다.' : intra ? '아직 장중 첫 신호 기록이 없습니다. 장중 신호가 잡히는 날부터 쌓입니다.' : '아직 기록이 없습니다.'); return; }
   rows.forEach((d) => {
     const tr = el('tr'); td(tr, d.name, 'l nm'); td(tr, d.market, 'l'); td(tr, `${d.setup} · ${d.tf} · ${d.setting}`, 'l'); td(tr, d.entry_date);
     td(tr, price(d.entry, d.market)); td(tr, price(d.stop, d.market)); td(tr, fmtP(d.bt_hit)); td(tr, '', 'l').appendChild(statePill(d.status));
     td(tr, sgn(d.result_ret), num(d.result_ret) >= 0 ? 'ok' : 'bad'); td(tr, String(d.result_days));
-    td(tr, intra ? `${d.first_seen} · ${d.confirmed === true ? '종가 확정됨' : d.confirmed === false ? '종가엔 사라짐' : '장 마감 전'}` : '', 'l');
+    td(tr, (intra ? `${d.first_seen} · ${d.confirmed === true ? '종가 확정됨' : d.confirmed === false ? '종가엔 사라짐' : '장 마감 전'}` : '') + (px === 'l' ? '' : (intra ? ' · ' : '') + proTag(d)), 'l');
     tb.appendChild(tr);
   });
 }
@@ -1160,6 +1225,64 @@ function clampVerdicts() {
   });
 }
 
+
+// ---------- ④ 수급존 + 조건 ----------
+const LIMIT_SU = ['수요존 되돌림', '공급존 돌파 후 되돌림'];
+let PRO = Object.assign({ vol: true, vt: 1.5, trend: false }, (() => { try { return JSON.parse(store.get('rt-pro', '{}')); } catch (e) { return {}; } })());
+function proOk(d) {
+  if (PRO.trend && d.trend_ok !== true) return false;
+  if (PRO.vol && !LIMIT_SU.includes(d.setup) && !(num(d.vol_ratio) >= PRO.vt)) return false;
+  return true;
+}
+function proTag(d) {
+  const t = d.trend_ok === true ? '200일선 위' : d.trend_ok === false ? '200일선 아래' : '추세 –';
+  const v = LIMIT_SU.includes(d.setup) ? '거래량 해당 없음' : isNaN(num(d.vol_ratio)) ? '거래량 –' : `거래량 ${num(d.vol_ratio).toFixed(1)}배${d.vol_partial ? '(장중)' : ''}`;
+  return `${t} · ${v}`;
+}
+function proPaint() {
+  $('pro-vol').checked = PRO.vol; $('pro-trend').checked = PRO.trend; $('pro-vt').value = String(PRO.vt);
+  $('pro-sum').textContent = !PRO.vol && !PRO.trend ? '조건이 모두 꺼져 있어 ②와 같은 신호입니다.' : '지금 적용: ' + [PRO.vol ? `거래량 ${PRO.vt}배 이상` : '', PRO.trend ? '200일선 위' : ''].filter(Boolean).join(' + ');
+}
+['pro-vol', 'pro-trend', 'pro-vt'].forEach((id) => $(id).addEventListener('change', (e) => {
+  e.stopPropagation(); PRO = { vol: $('pro-vol').checked, trend: $('pro-trend').checked, vt: +$('pro-vt').value };
+  store.set('rt-pro', JSON.stringify(PRO)); proPaint(); renderAll();
+}));
+proPaint();
+function renderProSum() {
+  const R = D.proBt || [], mk = segVal('p-mk') || '코스피', recent = segVal('p-per') === 'recent';
+  const V = ['조건 없음', '거래량 조건', '추세 필터', '추세+거래량', '200일선 아래'];
+  const SU = ['상단 돌파', '존 진입 (알림)', '수요존 되돌림', '공급존 돌파 후 되돌림', '과매도 확정 즉시', '스프링 (이탈 후 회복)'], TFS = ['일봉', '주봉', '월봉'];
+  const get = (su, tf, v) => R.find((r) => r.market === mk && r.setup === su && r.tf === tf && r.variant === v);
+  const tb = $('p-rows'); tb.replaceChildren();
+  let better = 0, worse = 0, cnt = 0;
+  SU.forEach((su) => TFS.forEach((tf) => {
+    const tr = el('tr'); td(tr, su, 'l nm'); td(tr, tf, 'l');
+    const base = get(su, tf, '조건 없음');
+    const vals = V.map((v) => { const r = get(su, tf, v); if (!r) return null;
+      return recent ? { n: r.n_recent, hit: r.hit_recent, ret: r.ret_recent, verdict: null } : { n: r.n, hit: r.hit, ret: r.ret, verdict: r.verdict }; });
+    const okv = vals.slice(0, 4).map((x) => (x && x.hit != null && x.n >= (recent ? 20 : 50) ? x.ret : -Infinity));
+    const best = okv.indexOf(Math.max(...okv));
+    vals.forEach((x, i) => {
+      const c = td(tr, '', i === best && okv[best] > -Infinity ? 'best' : '');
+      if (!x || x.hit == null) { c.appendChild(el('span', 'pn', x ? `${(x.n || 0).toLocaleString()}건 · 너무 적음` : '–')); return; }
+      c.appendChild(el('span', 'pv', `${fmtP(x.hit)} · ${sgn(x.ret, 2)}`));
+      c.appendChild(el('span', 'pn', `${x.n.toLocaleString()}건`));
+      if (x.verdict) c.appendChild(verdictPill(x.verdict));
+    });
+    if (base && vals[1] && vals[1].hit != null && vals[0] && vals[0].hit != null && !LIMIT_SU.includes(su)) { cnt++; if (vals[1].ret > vals[0].ret) better++; else worse++; }
+    tb.appendChild(tr);
+  }));
+  $('p-note').textContent = `초록 테두리 = 그 줄에서 매매당 손익이 가장 높은 조건(200일선 아래 제외). ${recent ? '최근(2025.7~)은 건수가 적어 판정 없이 숫자만 보여 줍니다.' : ''}`;
+  const rd = $('p-read'); rd.replaceChildren(el('h2', '', '읽는 법 · 지금까지의 결론'));
+  const ul = el('ul'); ul.style.margin = '6px 0 0 18px';
+  [`${mk}에서 거래량 조건은 거래량을 볼 수 있는 4가지 방식 × 3개 봉 중 ${better}개 조합에서 매매당 손익을 올렸고 ${worse}개에서 내렸습니다(과거 전체 기준). 대신 +10% 도달률은 거의 모든 조합에서 3~6%p 올라갑니다.`,
+   '추세 필터(200일선 위)는 결과가 섞여 있습니다. 월봉 돌파·되돌림처럼 좋아지는 곳도 있지만, 수요존 되돌림 일봉·주봉처럼 오히려 나빠지는 곳도 있습니다. 수요존은 RSI 과매도에서 생기는 박스라 대부분 200일선 아래에서 나오기 때문입니다(그래서 추세 필터를 켜면 신호가 크게 줄어듭니다).',
+   '그래서 ④의 기본값은 "거래량 조건만 켜기"입니다. 위 체크로 추세 필터도 켜 보고, 오늘 매수 신호·실전 기록이 어떻게 바뀌는지 비교해 보세요.',
+   '최근(2025.7~) 버튼을 누르면 같은 표를 최근 거래만으로 봅니다. 최근에도 조건이 도움이 되는지가 가장 중요합니다.']
+    .forEach((t) => ul.appendChild(el('li', '', t)));
+  rd.appendChild(ul);
+}
+
 function renderAll() {
   if (!D._ready) return;
   renderMethods(); fillSearchList(); if (SV.key) renderStockView();
@@ -1167,9 +1290,11 @@ function renderAll() {
   const on = (id) => $(id) && $(id).classList.contains('on') && $(id).closest('.main-panel').style.display !== 'none';
   const sig = new Set(sdCur().filter((d) => d.state === '오늘 매수 신호' && myOk(d)).map((d) => d.market + d.code)).size;
   $('cnt-sd-today').textContent = sig;
+  $('cnt-p-today').textContent = new Set(sdCur().filter((d) => d.state === '오늘 매수 신호' && proOk(d)).map((d) => d.market + d.code)).size;
+  $('cnt-p-intra').textContent = new Set((D.sdIntra || []).filter((d) => d.date === kstToday() && d.state !== '사라짐' && proOk(d)).map((d) => d.code)).size;
   $('cnt-sd-intra').textContent = new Set((D.sdIntra || []).filter((d) => d.date === kstToday() && d.state !== '사라짐' && myOk(d)).map((d) => d.code)).size;
   $('cnt-dv-today').textContent = new Set(dvCur().filter((d) => d.new_today === true).map((d) => d.market + d.code)).size;
-  const R = { 'sd-sum': renderSdSummary, 'sd-now': renderSdNow, 'sd-today': renderSdToday, 'sd-intra': renderSdIntra, 'sd-log': renderSdLog, 'sd-chart': renderCase,
+  const R = { 'p-sum': renderProSum, 'p-today': () => renderSdToday('pt', proOk), 'p-intra': () => renderSdIntra('pi', proOk), 'p-log': () => renderSdLog('pl', proOk), 'sd-sum': renderSdSummary, 'sd-now': renderSdNow, 'sd-today': renderSdToday, 'sd-intra': renderSdIntra, 'sd-log': renderSdLog, 'sd-chart': renderCase,
     'dv-sum': renderDvSummary, 'dv-now': renderDvNow, 'dv-today': renderDvToday, 'dv-log': renderDvLog, 'both-p': renderBoth };
   Object.entries(R).forEach(([id, fn]) => { if (on(id)) { try { fn(); } catch (e) { console.error(id, e); } } });
 }

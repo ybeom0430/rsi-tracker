@@ -235,19 +235,31 @@ def main():
             lid = f"{r['market']}|{r['code']}|{r['tf']}|{r['setting']}|{r['entry_date']}|{r['setup']}"   # one record per buy method
             if lid in sdlog and sdlog[lid]['status'] == '진행 중' and sdlog[lid]['entry_date'] == r['date']:
                 # the same day computed again: keep the entry price in step with the latest (final) data
-                sdlog[lid].update(entry=r['entry'], stop=r['stop'], stop_dist=r['stop_dist'], zone_bottom=r['zone_bottom'], zone_top=r['zone_top'])
+                sdlog[lid].update(entry=r['entry'], stop=r['stop'], stop_dist=r['stop_dist'], zone_bottom=r['zone_bottom'], zone_top=r['zone_top'],
+                                  trend_ok=r.get('trend_ok'), vol_ratio=r.get('vol_ratio'))
             if lid not in sdlog:
                 sdlog[lid] = dict(id=lid, market=r['market'], code=r['code'], name=r['name'], tf=r['tf'], setting=r['setting'], setup=r['setup'],
                                   entry_date=r['entry_date'], entry=r['entry'], stop=r['stop'], stop_dist=r['stop_dist'], zone_bottom=r['zone_bottom'],
                                   zone_top=r['zone_top'], bt_hit=r['bt_hit'], bt_verdict=r['bt_verdict'], status='진행 중', result_ret=0.0,
-                                  result_days=0, logged_at=run_at)
+                                  result_days=0, logged_at=run_at, trend_ok=r.get('trend_ok'), vol_ratio=r.get('vol_ratio'))
     if a.cases:   # per-stock case charts (weekly)
         import sd_cases
         for mk, (px, names, _) in data.items(): print('cases', mk, sd_cases.write(px, names, mk, a.cases))
     sd_live.update_log(sdlog, {MK_KO[mk]: v[0] for mk, v in data.items()})
+    pxm = {MK_KO[mk]: v[0] for mk, v in data.items()}
+    def backfill_pro(L):   # trend / volume on the buy day for records made before these fields existed (tab ④)
+        for e in L.values():
+            if 'trend_ok' in e: continue
+            df = pxm.get(e['market'], {}).get(e['code'])
+            if df is None: continue
+            df = df[(df.Close > 0) & (df.Low > 0)]
+            if pd.Timestamp(e['entry_date']) not in df.index: continue
+            e.update({k: v for k, v in sd_live.pro_fields(df, e['entry_date'], e['setup']).items() if k != 'ma200'})
+    backfill_pro(sdlog)
     if a.ilog and os.path.exists(a.ilog):   # intraday record: grade it the same way, and mark whether the close confirmed each signal
         ilog = {r['id']: r for r in json.load(open(a.ilog))['rows']}
         sd_live.update_log(ilog, {MK_KO[mk]: v[0] for mk, v in data.items()})
+        backfill_pro(ilog)
         last = asof.get('kr')
         for e in ilog.values():
             if e.get('confirmed') is None and last and e['entry_date'] <= last:

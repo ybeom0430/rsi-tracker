@@ -60,6 +60,29 @@ def outcome(h, c, t, px, stop):
     if t + 120 < n: return 'time', c[t + 120] / px - 1, 120
     return 'open', c[n - 1] / px - 1, n - 1 - t
 
+LIMIT_SETUPS = None   # set below, after SU_KO
+
+def pro_fields(df, date, setup):
+    """Conditions for tab ④ on the buy day: trend_ok = close above its 200-day average (limit-order setups RETEST/FLIP buy during
+    the day, so they use the day before); vol_ratio = that day's volume / the previous 20 days' average (None for RETEST/FLIP)."""
+    d = df.index; t = d.searchsorted(pd.Timestamp(date))
+    if t >= len(d): t = len(d) - 1
+    lim = setup in (SU_KO['RETEST'], SU_KO['FLIP'])
+    tt = t - 1 if lim else t
+    c = df.Close.values; out = dict(trend_ok=None, vol_ratio=None, ma200=None)
+    if tt >= 199:
+        ma = float(c[tt - 199:tt + 1].mean()); out.update(trend_ok=bool(c[tt] > ma), ma200=round(ma, 2))
+    if not lim and t >= 20 and 'Volume' in df:
+        v = df.Volume.values; a = float(v[t - 20:t].mean())
+        if a > 0: out['vol_ratio'] = round(float(v[t]) / a, 2)
+    return out
+
+def add_pro(df, rows):
+    df = df[(df.Close > 0) & (df.Low > 0)]
+    for r in rows:
+        r.update(pro_fields(df, r.get('entry_date') or r['date'], r['setup']))
+    return rows
+
 def scan_stock(df, mk, code, name):
     df = df[(df.Close > 0) & (df.Low > 0)]
     d = df.index; o, h, l, c = (df[k].values for k in ['Open', 'High', 'Low', 'Close']); n = len(df)
@@ -146,7 +169,7 @@ def scan_stock(df, mk, code, name):
             if st_name == '매수 후 진행 중' and how != 'open': continue   # that trade is finished; the zone is used up
             rows.append(dict(base, setup=SU_KO[setup], state=st_name, entry=round(px, 2), entry_date=d[t].strftime('%Y-%m-%d'),
                              stop_dist=round((stop / px - 1) * 100, 2), ret_now=round(ret * 100, 2), days_held=int(days)))
-    return rows
+    return add_pro(df, rows)
 
 def update_log(log, px_by_market):
     """refresh outcomes of logged signals that are still open"""

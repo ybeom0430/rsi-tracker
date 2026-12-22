@@ -82,6 +82,7 @@ def main():
         ilog[lid] = dict(id=lid, market='코스피', code=r['code'], name=r['name'], tf=r['tf'], setting=r['setting'], setup=r['setup'],
                          entry_date=today, first_seen=r['first_seen'], entry=round(ent, 2), stop=r['stop'], stop_dist=round((r['stop'] / ent - 1) * 100, 2),
                          zone_bottom=r['zone_bottom'], zone_top=r['zone_top'], bt_hit=r.get('bt_hit'), bt_verdict=r.get('bt_verdict_all'),
+                         trend_ok=r.get('trend_ok'), vol_ratio=r.get('vol_ratio'), vol_partial=True,
                          source='장중', confirmed=None, status='진행 중', result_ret=0.0, result_days=0, logged_at=f'{today} {now} KST')
     if a.ilog:
         json.dump(dict(rows=list(ilog.values())), open(f'{a.out}/sd_ilog.json', 'w'), ensure_ascii=False, separators=(',', ':'))
