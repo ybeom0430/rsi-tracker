@@ -258,7 +258,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
   <header class="top">
     <div>
       <h1>RSI 지표 검증 트래커</h1>
-      <div class="sub">코스피·S&amp;P500 전 종목에서 두 RSI 지표가 실제로 맞는지 매일 기록하고 채점합니다.</div>
+      <div class="sub">코스피·코스닥150·S&amp;P500 종목에서 두 RSI 지표가 실제로 맞는지 매일 기록하고 채점합니다.</div>
     </div>
     <div class="stat-wrap"><div class="status" id="status">불러오는 중…</div>
       <div class="theme" role="group" aria-label="화면 밝기"><button type="button" data-theme-v="auto">자동</button><button type="button" data-theme-v="light">밝게</button><button type="button" data-theme-v="dark">어둡게</button></div></div>
@@ -303,7 +303,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <h2>내 설정 — 보고 싶은 신호만 고르기</h2>
       <div class="muted">여기서 고른 조합만 <b>오늘 매수 신호 · 장중 신호 · 실전 기록 · 지금 종목</b>에 보이고, 실전 기록 성적도 이 조합만으로 다시 계산됩니다. 실전 기록은 원래 모든 신호를 다 쌓고 있어서, 설정을 바꾸면 <u>지난 기록까지 바로 그 조합으로</u> 다시 걸러 볼 수 있습니다. 설정은 이 브라우저에 저장됩니다(휴대폰·PC는 따로). 다른 기기에서 쓰려면 아래 "주소 복사"로 만든 주소를 열면 됩니다.</div>
       <div class="mygrid">
-        <fieldset><legend>시장</legend><label class="chk"><input type="checkbox" data-my="mk" value="코스피"> 코스피</label><label class="chk"><input type="checkbox" data-my="mk" value="미국 S&amp;P500"> 미국 S&amp;P500</label></fieldset>
+        <fieldset><legend>시장</legend><label class="chk"><input type="checkbox" data-my="mk" value="코스피"> 코스피</label><label class="chk"><input type="checkbox" data-my="mk" value="코스닥150"> 코스닥150</label><label class="chk"><input type="checkbox" data-my="mk" value="미국 S&amp;P500"> 미국 S&amp;P500</label></fieldset>
         <fieldset><legend>매수 방식</legend><div id="my-su"></div></fieldset>
         <fieldset><legend>봉</legend><label class="chk"><input type="checkbox" data-my="tf" value="일봉"> 일봉</label><label class="chk"><input type="checkbox" data-my="tf" value="주봉"> 주봉</label><label class="chk"><input type="checkbox" data-my="tf" value="월봉"> 월봉</label></fieldset>
         <fieldset><legend>RSI 설정</legend><label class="chk"><input type="checkbox" data-my="set" value="RSI 7·3봉"> RSI 7</label><label class="chk"><input type="checkbox" data-my="set" value="RSI 14·3봉"> RSI 14 (트레이딩뷰 기본)</label><label class="chk"><input type="checkbox" data-my="set" value="RSI 21·3봉"> RSI 21</label><label class="chk"><input type="checkbox" data-my="set" value="RSI 28·3봉"> RSI 28</label></fieldset>
@@ -325,7 +325,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>매수 방식별 판정</h2>
         <div class="muted">각 칸 = 그 방식으로 산 경우가 <b>같은 날 다른 종목을 같은 손절폭으로 산 경우</b>보다 확실히 나았는지(남색), 차이 없는지(회색), 못했는지(갈색). 숫자는 매매당 평균 수익(비용 차감).</div>
-        <div class="controls"><div class="seg" id="sd-mx-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div></div>
+        <div class="controls"><div class="seg" id="sd-mx-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="코스닥150">코스닥150</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div></div>
         <div id="sd-matrix"></div>
       </div>
       <div class="card">
@@ -333,7 +333,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
         <div class="muted">막대 = 예측(같은 시장·매수 방식·봉·RSI 설정의 과거 +10% 도달률), 점 = 실제. 점이 막대 끝에 가까울수록 잘 맞은 것입니다. 백테스트는 2025년 6월까지의 비율로 2025년 7월 이후 매매를 채점했습니다.</div>
         <div class="controls">
           <div class="seg" id="sd-cal-src"><button data-v="bt" aria-pressed="true">백테스트 2025.7~</button><button data-v="live">실전 기록</button></div>
-          <label>시장<select id="sd-cal-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label>
+          <label>시장<select id="sd-cal-mk"><option value="">전체</option><option>코스피</option><option>코스닥150</option><option>미국 S&amp;P500</option></select></label>
           <label>매수 방식<select id="sd-cal-su"><option value="">전체</option><option title="박스 상단 위로 처음 마감한 날 종가에 매수, 손절은 상단 -2%">상단 돌파</option><option title="수요존 위로 올라간 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">수요존 되돌림</option><option title="공급존을 뚫은 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">공급존 돌파 후 되돌림</option><option title="수요존이 생긴 날 종가에 매수, 손절은 하단 -2%">과매도 확정 즉시</option><option title="종가가 박스 안으로 처음 들어온 날 종가에 매수(지표 자체 알림), 손절은 하단 -2%">존 진입 (알림)</option><option title="앞 수요존 하단 아래로 깨진 뒤 그 아래 생긴 새 수요존 상단 위로 처음 마감한 날 종가에 매수, 손절은 새 박스 하단 -2%">스프링 (이탈 후 회복)</option></select></label>
         </div>
         <div class="legend"><span><i style="background:var(--bar)"></i>예측</span><span><i style="background:var(--dot);border-radius:50%"></i>실제 +10% 도달률</span></div>
@@ -342,7 +342,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>매수 방식·봉별 자세히</h2>
         <div class="controls">
-          <label>시장<select id="sd-det-mk"><option>코스피</option><option>미국 S&amp;P500</option></select></label>
+          <label>시장<select id="sd-det-mk"><option>코스피</option><option>코스닥150</option><option>미국 S&amp;P500</option></select></label>
           <label>RSI 설정<select id="sd-det-set"><option value="합산">4개 설정 합산</option><option>RSI 7·3봉</option><option value="RSI 14·3봉">RSI 14·3봉 (트레이딩뷰 기본)</option><option>RSI 21·3봉</option><option>RSI 28·3봉</option></select></label>
         </div>
         <div class="muted small" style="margin:4px 0 6px">실전 기록이 있는 줄을 누르면 그 방식·봉에 기록된 종목과 결과가 펼쳐집니다. 종목 이름을 누르면 그 종목을 한눈에 봅니다.</div>
@@ -376,7 +376,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 </div></details>
         <details class="mexp"><summary>매수 방식이 뭔가요? (그림으로 보기)</summary><div class="methods" data-methods></div></details>
         <div class="controls">
-          <label>시장<select id="n-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label>
+          <label>시장<select id="n-mk"><option value="">전체</option><option>코스피</option><option>코스닥150</option><option>미국 S&amp;P500</option></select></label>
           <label>상태<select id="n-st"><option value="">전체</option><option>오늘 매수 신호</option><option>매수 후 진행 중</option><option>되돌림 대기</option><option>돌파 대기</option></select></label>
           <label>매수 방식<select id="n-su"><option value="">전체</option><option title="박스 상단 위로 처음 마감한 날 종가에 매수, 손절은 상단 -2%">상단 돌파</option><option title="수요존 위로 올라간 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">수요존 되돌림</option><option title="공급존을 뚫은 뒤 존 상단까지 내려오면 매수, 손절은 하단 -2%">공급존 돌파 후 되돌림</option><option title="수요존이 생긴 날 종가에 매수, 손절은 하단 -2%">과매도 확정 즉시</option><option title="종가가 박스 안으로 처음 들어온 날 종가에 매수(지표 자체 알림), 손절은 하단 -2%">존 진입 (알림)</option><option title="앞 수요존 하단 아래로 깨진 뒤 그 아래 생긴 새 수요존 상단 위로 처음 마감한 날 종가에 매수, 손절은 새 박스 하단 -2%">스프링 (이탈 후 회복)</option></select></label>
           <label>봉<select id="n-tf"><option value="">전체</option><option>일봉</option><option>주봉</option><option>월봉</option></select></label>
@@ -414,7 +414,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>오늘 매수 신호</h2>
         <div class="muted">장 마감 확정 종가 기준입니다. 이 신호들은 매수가와 함께 실전 기록에 저장되고, 이후 +10% 도달·손절 결과가 매일 채점됩니다. 백테스트에서 나았던 방식이 먼저 나옵니다.</div>
-        <div class="controls"><label>시장<select id="t-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>종목<input type="search" id="t-q" placeholder="이름 또는 코드"></label><label class="chk"><input type="checkbox" id="t-good"> 백테스트에서 나았던 방식만</label></div>
+        <div class="controls"><label>시장<select id="t-mk"><option value="">전체</option><option>코스피</option><option>코스닥150</option><option>미국 S&amp;P500</option></select></label><label>종목<input type="search" id="t-q" placeholder="이름 또는 코드"></label><label class="chk"><input type="checkbox" id="t-good"> 백테스트에서 나았던 방식만</label></div>
         <div class="cards" id="t-cards"></div>
       </div>
     </div>
@@ -432,7 +432,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>실전 기록</h2>
         <div class="muted">신호가 뜬 날의 매수가를 그대로 저장하고 결과를 매일 채점합니다(비용 차감 전). <span id="l-sum"></span></div>
-        <div class="controls"><label>시장<select id="l-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>결과<select id="l-st"><option value="">전체</option><option>진행 중</option><option>+10% 도달</option><option>손절</option><option>120일 정리</option></select></label><label>종목<input type="search" id="l-q" placeholder="이름 또는 코드"></label><label>기록 종류<select id="l-src"><option value="close">종가 확정 신호 (그날 종가·지정가에 매수)</option><option value="intra">장중 첫 신호 (처음 잡힌 시각의 가격에 매수, 코스피)</option></select></label></div>
+        <div class="controls"><label>시장<select id="l-mk"><option value="">전체</option><option>코스피</option><option>코스닥150</option><option>미국 S&amp;P500</option></select></label><label>결과<select id="l-st"><option value="">전체</option><option>진행 중</option><option>+10% 도달</option><option>손절</option><option>120일 정리</option></select></label><label>종목<input type="search" id="l-q" placeholder="이름 또는 코드"></label><label>기록 종류<select id="l-src"><option value="close">종가 확정 신호 (그날 종가·지정가에 매수)</option><option value="intra">장중 첫 신호 (처음 잡힌 시각의 가격에 매수, 코스피)</option></select></label></div>
         <div class="kpis" id="l-kpis"></div>
         <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">시장</th><th class="l">매수 방식 · 봉 · 설정</th><th>매수일</th><th>매수가</th><th>손절가</th><th>예측(과거)</th><th class="l">결과</th><th>손익</th><th>경과일</th><th class="l" id="l-extra">비고</th></tr></thead><tbody id="l-rows"></tbody></table></div>
       </div>
@@ -443,7 +443,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>과거 매매는 언제 팔았으면 가장 많이 벌었나</h2>
         <div class="muted">과거 매매 전부(코스피 47만, 미국 70만 건)를 다시 훑어, 매수 후 120거래일 안에서 <b>손절선은 지킨다고 할 때 가장 비싸게 팔 수 있었던 날</b>(그 기간 최고가)을 찾았습니다. 결과를 다 알고 나서 본 "가장 좋았던 순간"이라 그대로 따라 할 수는 없고, 어떤 매도 규칙을 시험할지 정하는 근거로 씁니다.</div>
-        <div class="controls"><div class="seg" id="pk-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
+        <div class="controls"><div class="seg" id="pk-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="코스닥150">코스닥150</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
           <div class="seg" id="pk-tf"><button data-v="일봉" aria-pressed="true">일봉</button><button data-v="주봉">주봉</button><button data-v="월봉">월봉</button></div></div>
         <div class="tw"><table><thead><tr><th class="l">매수 방식</th><th>과거 매매</th><th>+10%에 닿은 비율</th><th>닿은 매매의 최고점<br><span class="small">중앙값 (가운데 절반)</span></th><th>최고점까지<br><span class="small">중앙값</span></th><th>20일 안</th><th>21~60일</th><th>61~120일</th><th>최고점 RSI(14)</th><th>그날 RSI 70↑</th><th>120일 보유 평균</th></tr></thead><tbody id="pk-rows"></tbody></table></div>
         <div class="muted small" style="margin-top:6px">"최고점" 이하 칸은 +10%에 한 번이라도 닿은 매매만으로 셉니다. 120일 보유 평균은 손절선에 걸리면 그날 판 것으로 계산한 모든 매매의 평균(비용 차감 전)입니다.</div>
@@ -475,7 +475,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
         <h2>+10% 간 매매에는 어떤 공통점이 있었나</h2>
         <div class="muted">매수 신호가 난 날의 모습(그날 RSI, 직전 낙폭, 거래량, 갭, 추세, 손절폭 등)을 구간으로 나눠, 구간마다 결과가 평균과 얼마나 달랐는지 봅니다. 우연히 맞아떨어진 "가짜 공통점"을 걸러 내려고 <b>2024년까지(찾기)</b>와 <b>2025년~(확인)</b>을 따로 계산합니다. 두 기간에서 같은 방향으로 평균과 다르면 <span class="pill p-vg">두 기간 모두</span> 표시가 붙습니다. 실전 기록이 쌓이면 마지막 칸이 채워집니다.</div>
         <div class="controls">
-          <div class="seg" id="fx-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
+          <div class="seg" id="fx-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="코스닥150">코스닥150</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
           <label>매수 방식<select id="fx-su"><option>전체</option><option>상단 돌파</option><option>존 진입 (알림)</option><option>수요존 되돌림</option><option>공급존 돌파 후 되돌림</option><option>과매도 확정 즉시</option><option>스프링 (이탈 후 회복)</option></select></label>
           <div class="seg" id="fx-met"><button data-v="dd" aria-pressed="true">같은 날 다른 종목 대비</button><button data-v="hit">+10% 도달률</button></div>
         </div>
@@ -492,7 +492,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
         <div class="muted small" id="c-asof"></div>
         <div class="muted">트레이딩뷰에 지표를 켠 것처럼 박스를 그리고, 그 박스에서 나온 매수 신호와 결과(+10% 도달·손절·120일 정리)를 차트 위에 표시합니다. 잘 된 신호만 고르지 않고 <u>조건에 맞는 신호를 전부</u> 보여 줍니다. 아래 "같은 종목 아무 날" 숫자와 비교하면 그 신호가 진짜 타이밍을 잡았는지 알 수 있습니다.</div>
         <div class="controls">
-          <div class="seg" id="c-mk"><button data-v="kr" aria-pressed="true">코스피</button><button data-v="us">미국 S&amp;P500</button></div>
+          <div class="seg" id="c-mk"><button data-v="kr" aria-pressed="true">코스피</button><button data-v="kq">코스닥150</button><button data-v="us">미국 S&amp;P500</button></div>
           <label>종목<input type="search" id="c-q" list="c-list" placeholder="이름 또는 코드 입력 후 선택"></label>
           <datalist id="c-list"></datalist>
           <label>RSI 설정<select id="c-set"><option value="7">RSI 7</option><option value="14" selected>RSI 14 (트레이딩뷰 기본)</option><option value="21">RSI 21</option><option value="28">RSI 28</option><option value="0">4개 모두</option></select></label>
@@ -534,7 +534,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
           <li><b>추세 필터</b>: 매수일 종가가 200일 이동평균 위(되돌림 두 방식은 전날 종가 기준).</li>
           <li><b>200일선 아래</b>: 추세 필터의 반대(참고용) — 추세 필터가 정말 도움이 되는지 비교하려고 넣었습니다.</li>
         </ul>
-        <div class="controls"><div class="seg" id="p-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
+        <div class="controls"><div class="seg" id="p-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="코스닥150">코스닥150</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
           <div class="seg" id="p-per"><button data-v="all" aria-pressed="true">과거 전체</button><button data-v="recent">2025.7~ 최근</button></div></div>
         <div class="tw"><table class="ptab"><thead><tr><th class="l">매수 방식</th><th class="l">봉</th><th>조건 없음 (①)</th><th>거래량 조건</th><th>추세 필터</th><th>추세 + 거래량</th><th>200일선 아래 (참고)</th></tr></thead><tbody id="p-rows"></tbody></table></div>
         <div class="muted small" id="p-note" style="margin-top:6px"></div>
@@ -546,7 +546,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>오늘 매수 신호 (② 조건 통과)</h2>
         <div class="muted">①의 오늘 매수 신호 중 위 ② 조건을 통과한 것만 보여 줍니다. 카드 아래 "추세 · 거래량"에 그 신호의 200일선 위/아래와 거래량 배수가 나옵니다.</div>
-        <div class="controls"><label>시장<select id="pt-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>종목<input type="search" id="pt-q" placeholder="이름 또는 코드"></label><label class="chk"><input type="checkbox" id="pt-good"> 백테스트에서 나았던 방식만</label></div>
+        <div class="controls"><label>시장<select id="pt-mk"><option value="">전체</option><option>코스피</option><option>코스닥150</option><option>미국 S&amp;P500</option></select></label><label>종목<input type="search" id="pt-q" placeholder="이름 또는 코드"></label><label class="chk"><input type="checkbox" id="pt-good"> 백테스트에서 나았던 방식만</label></div>
         <div class="cards" id="pt-cards"></div>
       </div>
     </div>
@@ -564,7 +564,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <div class="card">
         <h2>실전 기록 (② 조건 통과)</h2>
         <div class="muted">모든 신호는 매수일의 200일선 위/아래와 거래량 배수를 함께 저장합니다. 그래서 위 조건을 바꾸면 <u>지난 기록까지 그 조건으로</u> 다시 걸러 성적을 볼 수 있습니다. <span id="pl-sum"></span></div>
-        <div class="controls"><label>시장<select id="pl-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>결과<select id="pl-st"><option value="">전체</option><option>진행 중</option><option>+10% 도달</option><option>손절</option><option>120일 정리</option></select></label><label>종목<input type="search" id="pl-q" placeholder="이름 또는 코드"></label><label>기록 종류<select id="pl-src"><option value="close">종가 확정 신호</option><option value="intra">장중 첫 신호 (코스피)</option></select></label></div>
+        <div class="controls"><label>시장<select id="pl-mk"><option value="">전체</option><option>코스피</option><option>코스닥150</option><option>미국 S&amp;P500</option></select></label><label>결과<select id="pl-st"><option value="">전체</option><option>진행 중</option><option>+10% 도달</option><option>손절</option><option>120일 정리</option></select></label><label>종목<input type="search" id="pl-q" placeholder="이름 또는 코드"></label><label>기록 종류<select id="pl-src"><option value="close">종가 확정 신호</option><option value="intra">장중 첫 신호 (코스피)</option></select></label></div>
         <div class="kpis" id="pl-kpis"></div>
         <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">시장</th><th class="l">매수 방식 · 봉 · 설정</th><th>매수일</th><th>매수가</th><th>손절가</th><th>예측(과거)</th><th class="l">결과</th><th>손익</th><th>경과일</th><th class="l" id="pl-extra">추세 · 거래량</th></tr></thead><tbody id="pl-rows"></tbody></table></div>
       </div>
@@ -682,13 +682,14 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
           <dt>같은 날 통제 대비</dt><dd>같은 날 다른 종목 3개를 같은 손절폭으로 샀을 때와 비교. 이걸 이겨야 "그날 시장이 좋아서"가 아니라 지표 덕분이라고 볼 수 있습니다. 월 단위로 묶어 다시 뽑기(부트스트랩)해서 95% 범위가 0보다 확실히 크면 "나음".</dd>
           <dt>예측(①)</dt><dd>같은 시장·매수 방식·봉·RSI 설정의 과거 +10% 도달률. 별도 모델은 없습니다.</dd>
           <dt>예측(③)</dt><dd>구간 위치, 손절폭, RSI, 시장 추세 등으로 만든 로지스틱 회귀 모델 값.</dd>
-          <dt>비용</dt><dd>백테스트는 코스피 0.30%, 미국 0.10%를 매매마다 뺐습니다. 실전 기록 손익은 비용을 빼지 않았습니다.</dd>
+          <dt>비용</dt><dd>백테스트는 코스피·코스닥 0.30%, 미국 0.10%를 매매마다 뺐습니다. 실전 기록 손익은 비용을 빼지 않았습니다.</dd>
         </dl>
         <h3>데이터와 갱신</h3>
         <dl>
-          <dt>대상</dt><dd>코스피 보통주(네이버 시세, 2014.9~), S&amp;P500 현재 구성 종목(Yahoo, 2000~).</dd>
+          <dt>대상</dt><dd>코스피 보통주(네이버 시세, 2014.9~), 코스닥150(네이버 기준 코스닥 시가총액 상위 150종목으로 대신, 매주 갱신, 2014.10~, ①②만), S&amp;P500 현재 구성 종목(Yahoo, 2000~). 2025년 3월 이후 국내 고가·저가·종가는 KRX 정규장 기준입니다.</dd>
+          <dt>업종·시가총액</dt><dd>업종은 국내는 네이버 업종을, 미국은 GICS 업종을 11개 대분류(정보기술, 커뮤니케이션, 경기소비재, 필수소비재, 헬스케어, 금융, 산업재, 소재, 에너지, 유틸리티, 부동산)로 묶었습니다. 시가총액은 현재 주식수 × 그날 가격으로 계산한 근사값입니다.</dd>
           <dt>갱신</dt><dd>평일 오후 3시 55분(장 마감 직후 코스피 종가)·저녁 8시 10분(한 번 더 확인)과 화~토 아침 7시 43분(미국 종가)에 전체 계산. GitHub 예약 실행이라 몇 분~한 시간 늦어질 수 있음. 평일 10~15시 매시 코스피 장중 신호만 잠정 계산.</dd>
-          <dt>한계</dt><dd>미국은 지금 S&amp;P500에 있는 종목만 써서 과거 성적이 좋게 나올 수 있습니다. 하루 35% 넘게 움직인 코스피 종목은 시세 오류로 보고 그 이전 기록을 버립니다. 과거 성적이 앞으로를 보장하지 않습니다.</dd>
+          <dt>한계</dt><dd>미국과 코스닥150은 지금 목록에 있는 종목만 써서 과거 성적이 좋게 나올 수 있습니다. 하루 35% 넘게 움직인 코스피 종목은 시세 오류로 보고 그 이전 기록을 버립니다. 과거 성적이 앞으로를 보장하지 않습니다.</dd>
         </dl>
       </div>
     </div>
@@ -709,7 +710,8 @@ const num = (v) => (v === null || v === undefined || v === '' ? NaN : +v);
 const fmtP = (v, d = 1) => (isNaN(num(v)) ? '–' : (num(v) * 100).toFixed(d) + '%');           // fraction -> %
 const fmtPc = (v, d = 1) => (isNaN(num(v)) ? '–' : num(v).toFixed(d) + '%');                    // already %
 const sgn = (v, d = 1) => (isNaN(num(v)) ? '–' : (num(v) > 0 ? '+' : '') + num(v).toFixed(d) + '%'); // signed %
-const price = (v, mk) => (isNaN(num(v)) ? '–' : mk === '코스피' ? Math.round(num(v)).toLocaleString() : num(v).toLocaleString(undefined, { maximumFractionDigits: 2 }));
+const isKR = (mk) => mk === '코스피' || mk === '코스닥150' || mk === 'kr' || mk === 'kq';
+const price = (v, mk) => (isNaN(num(v)) ? '–' : isKR(mk) ? Math.round(num(v)).toLocaleString() : num(v).toLocaleString(undefined, { maximumFractionDigits: 2 }));
 const $ = (id) => document.getElementById(id);
 const val = (id) => { const e = $(id); return !e ? '' : e.type === 'checkbox' ? e.checked : e.value; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -931,7 +933,7 @@ function renderSdIntra(px = 'i', ok = myOk) {
   if (!rows.length) { emptyRow(tb, 8, '지금 조건에 맞는 장중 신호가 없습니다.'); return; }
   rows.forEach((d) => {
     const tr = el('tr'); td(tr, d.name, 'l nm'); td(tr, `${d.setup} · ${d.tf} · ${d.setting}`, 'l'); td(tr, d.first_seen);
-    td(tr, price(d.entry, '코스피')); td(tr, `${price(d.close, '코스피')} (${d.last_seen || ''})`); td(tr, `${price(d.stop, '코스피')} (${fmtPc(d.stop_dist)})`);
+    td(tr, price(d.entry, d.market)); td(tr, `${price(d.close, d.market)} (${d.last_seen || ''})`); td(tr, `${price(d.stop, d.market)} (${fmtPc(d.stop_dist)})`);
     td(tr, fmtP(d.bt_hit)); td(tr, '', 'l').appendChild(d.state === '사라짐' ? pill('사라짐', 'p-neu') : pill('신호 유지', 'p-sig'));
     tb.appendChild(tr);
   });
@@ -1156,7 +1158,7 @@ function drawCase(mk, f, ix) {
   const head = $('c-head'), box = $('c-chart'), tb = $('c-rows');
   head.replaceChildren(); box.replaceChildren(); tb.replaceChildren();
   if (!f) { head.appendChild(el('div', 'empty', '이 종목의 차트 자료가 없습니다.')); return; }
-  const kmk = mk === 'kr' ? '코스피' : '미국 S&P500';
+  const kmk = { kr: '코스피', kq: '코스닥150', us: '미국 S&P500' }[mk];
   const { zs, tr } = caseTrades(f);
   const done = tr.filter((t) => t.how !== 'open'), hit = done.filter((t) => t.how === 'target');
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
@@ -1243,7 +1245,7 @@ function stockList() {
   const add = (mk, code, name) => { if (code && !m.has(mk + '|' + code)) m.set(mk + '|' + code, { mk, code: String(code), name: name || String(code) }); };
   sdCur().forEach((d) => add(d.market, d.code, d.name)); dvCur().forEach((d) => add(d.market, d.code, d.name));
   (D.sdLog || []).forEach((d) => add(d.market, d.code, d.name)); dvLog().forEach((d) => add(d.market, d.code, d.name));
-  [['kr', '코스피'], ['us', '미국 S&P500']].forEach(([k, mk]) => { const ix = CS.idx[k]; if (ix) ix.rows.forEach((r) => add(mk, r[0], r[1])); });
+  [['kr', '코스피'], ['kq', '코스닥150'], ['us', '미국 S&P500']].forEach(([k, mk]) => { const ix = CS.idx[k]; if (ix) ix.rows.forEach((r) => add(mk, r[0], r[1])); });
   return [...m.values()];
 }
 function fillSearchList() {
@@ -1280,7 +1282,7 @@ function renderStockView() {
   left.append(el('h2', '', `${name} (${code})`), el('div', 'muted', `${mk}${close ? ' · 최근 종가 ' + price(close, mk) : ''}`));
   const btns = el('div', 'sv-btns');
   const b1 = el('button', '', '지난 3년 차트로 보기'); b1.addEventListener('click', () => {
-    const k = mk === '코스피' ? 'kr' : 'us'; CS.code[k] = code; store.set('rt-c-' + k, code); CS.view = null;
+    const k = { 코스피: 'kr', 코스닥150: 'kq' }[mk] || 'us'; CS.code[k] = code; store.set('rt-c-' + k, code); CS.view = null;
     document.querySelectorAll('#c-mk button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === k)));
     setMain('sd'); setSub('sd', 'sd-chart'); $('sd-chart').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   const b2 = el('button', '', '닫기'); b2.addEventListener('click', () => { $('g-q').value = ''; openStock(null); });
@@ -1309,12 +1311,12 @@ function renderStockView() {
 $('g-q').addEventListener('change', () => { const s = findStock($('g-q').value); if (s) { $('g-q').value = `${s.name} (${s.code})`; openStock(s); } });
 $('g-q').addEventListener('input', () => { const v = $('g-q').value.trim(); if (/\([^()]+\)$/.test(v)) { const s = findStock(v); if (s) openStock(s); } });
 $('g-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const s = findStock($('g-q').value); if (s) { $('g-q').value = `${s.name} (${s.code})`; openStock(s); } } });
-$('g-q').addEventListener('focus', () => { Promise.all([caseIndex('kr'), caseIndex('us')]).then(fillSearchList); }, { once: true });
+$('g-q').addEventListener('focus', () => { Promise.all([caseIndex('kr'), caseIndex('kq'), caseIndex('us')]).then(fillSearchList); }, { once: true });
 
 
 // ---------- my settings (① filter, kept in this browser) ----------
 const MY_SUS = ['상단 돌파', '존 진입 (알림)', '수요존 되돌림', '공급존 돌파 후 되돌림', '과매도 확정 즉시', '스프링 (이탈 후 회복)'];
-const MY_DEF = { on: false, mk: ['코스피', '미국 S&P500'], su: MY_SUS.slice(), tf: ['일봉', '주봉', '월봉'], set: ['RSI 7·3봉', 'RSI 14·3봉', 'RSI 21·3봉', 'RSI 28·3봉'], good: false };
+const MY_DEF = { on: false, mk: ['코스피', '코스닥150', '미국 S&P500'], su: MY_SUS.slice(), tf: ['일봉', '주봉', '월봉'], set: ['RSI 7·3봉', 'RSI 14·3봉', 'RSI 21·3봉', 'RSI 28·3봉'], good: false };
 let MY = Object.assign({}, MY_DEF, (() => { try { return JSON.parse(store.get('rt-my', '{}')); } catch (e) { return {}; } })());
 try {   // a settings address (…#my=…) opened from another device
   const m = location.hash.match(/my=([^&]+)/);
@@ -1495,7 +1497,7 @@ function openCaseAt(mkk, code, su, tf, ymd, rsi) {
   setMain('sd'); setSub('sd', 'sd-chart'); setTimeout(() => $('sd-chart').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 }
 function renderPeakRecent() {
-  const mk = segVal('pk-mk') || '코스피', mkk = mk === '코스피' ? 'kr' : 'us', tfk = { 일봉: 'D', 주봉: 'W', 월봉: 'M' }[segVal('pk-tf') || '일봉'];
+  const mk = segVal('pk-mk') || '코스피', mkk = { 코스피: 'kr', 코스닥150: 'kq' }[mk] || 'us', tfk = { 일봉: 'D', 주봉: 'W', 월봉: 'M' }[segVal('pk-tf') || '일봉'];
   prLoad(mkk).then((j) => {
     const tb = $('pr-rows'); tb.replaceChildren(); $('pr-kpis').replaceChildren();
     if (!j) { emptyRow(tb, 9, '사례 자료를 불러오지 못했습니다.'); return; }
@@ -1530,8 +1532,9 @@ function renderPeakRecent() {
 // ---------- ① 공통점 분석 ----------
 function fxBin(f, v, mk) {
   if (v === null || v === undefined || v === '' || (typeof v === 'number' && isNaN(v))) return null;
+  if (f.cat) return f.labels.includes(v) ? v : null;
   if (!f.edges) return v === true ? f.labels[0] : v === false ? f.labels[1] : null;
-  const e = Array.isArray(f.edges) ? f.edges : f.edges[mk === '코스피' ? 'kr' : 'us'], lb = Array.isArray(f.labels) ? f.labels : f.labels[mk === '코스피' ? 'kr' : 'us'];
+  const mk3 = { 코스피: 'kr', 코스닥150: 'kq' }[mk] || 'us'; const e = Array.isArray(f.edges) ? f.edges : f.edges[mk3], lb = Array.isArray(f.labels) ? f.labels : f.labels[mk3];
   const x = +v; for (let i = 0; i < lb.length; i++) { const lo = e[i] === null ? -Infinity : e[i], hi = e[i + 1] === null ? Infinity : e[i + 1]; if (x >= lo && x < hi) return lb[i]; }
   return null;
 }
@@ -1553,7 +1556,7 @@ function renderFeat() {
     const t = el('table'), th = el('thead'), hr = el('tr'), tb = el('tbody');
     [['구간', 'l'], ['찾기 (2024년까지)'], ['확인 (2025년~)'], ['실전 기록'], ['', 'l']].forEach(([h, c]) => hr.appendChild(el('th', c || '', h)));
     th.appendChild(hr); t.append(th, tb);
-    const lbs = Array.isArray(f.labels) ? f.labels : f.labels[mk === '코스피' ? 'kr' : 'us'];
+    const lbs = Array.isArray(f.labels) ? f.labels : f.labels[{ 코스피: 'kr', 코스닥150: 'kq' }[mk] || 'us'];
     lbs.forEach((lb) => {
       const g = (per) => R.find((r) => r.market === mk && r.setup === su && r.feature === f.key && r.bin === lb && r.per === per);
       const a = g('find'), b = g('check'); const tr = el('tr'); td(tr, lb, 'l nm');
@@ -1603,7 +1606,7 @@ Promise.all(Object.entries(FILES).map(([k, f]) => fetch('data/' + f, { cache: 'n
   const s = (D.summary || [])[0];
   $('status').innerHTML = '';
   if (s) {
-    $('status').append('코스피 ', el('b', '', s.asof_kr), ' · 미국 ', el('b', '', s.asof_us), ' 종가 기준', el('br'), `종가 전체 계산 ${s.run_at}`);
+    $('status').append('코스피 ', el('b', '', s.asof_kr), ...(s.asof_kq ? [' · 코스닥150 ', el('b', '', s.asof_kq)] : []), ' · 미국 ', el('b', '', s.asof_us), ' 종가 기준', el('br'), `종가 전체 계산 ${s.run_at}`);
     const it = (D.sdIntra || []).filter((d) => d.date === kstToday()).map((d) => d.last_seen || d.first_seen).sort().pop();
     if (it) $('status').append(el('br'), '장중 신호 확인 ', el('b', '', `오늘 ${it}`));
   } else $('status').textContent = '데이터를 불러오지 못했습니다.';
