@@ -115,25 +115,37 @@ def main():
     for c, n in kq: kr.setdefault(c, dict(name=n, mkt='코스닥'))
     with ThreadPoolExecutor(6) as ex:
         for c, info in zip(list(kr), ex.map(naver_item, list(kr))): kr[c].update(info)
-    if sum(1 for v in kr.values() if v.get('upjong')) < 700 or sum(1 for v in kr.values() if v.get('shares')) < 700:   # Yahoo as a fallback
-        with ThreadPoolExecutor(6) as ex:
-            res = ex.map(lambda c: yahoo_kr(c, '.KS' if kr[c]['mkt'] == '코스피' else '.KQ'), list(kr))
-            for c, y in zip(list(kr), res):
-                kr[c].update({k: v for k, v in y.items() if v is not None})
-                if not kr[c].get('shares') and y.get('y_shares'): kr[c]['shares'] = y['y_shares']
+    # industry names for Naver's industry numbers
+    names = {}
+    for no in sorted({v.get('upjong_no') for v in kr.values() if v.get('upjong_no')}):
+        nm = None
+        for url in (f'https://m.stock.naver.com/api/stocks/industry/{no}?page=1&pageSize=1',):
+            try:
+                j = requests.get(url, headers=H, timeout=30).json()
+                g = j.get('groupInfo') or {}
+                nm = g.get('name') or j.get('industryName') or j.get('name')
+                if not names: print('industry sample:', str(j)[:400])
+            except Exception as e:
+                print('industry name failed', no, e)
+            if nm: break
+        names[no] = nm
+    for v in kr.values():
+        if v.get('upjong_no') and not v.get('upjong'): v['upjong'] = names.get(v['upjong_no'])
     print('kr sample:', list(kr.items())[:2])
     sp = pd.read_html(io.StringIO(get('https://en.wikipedia.org/wiki/List_of_S%26P_500_companies', enc='utf-8')))[0]
     us = {s.replace('.', '-'): dict(name=n, sector=g, sub=sb) for s, n, g, sb in zip(sp.Symbol, sp.Security, sp['GICS Sector'], sp['GICS Sub-Industry'])}
     import yfinance as yf
     def shares(t):
-        try: return int(yf.Ticker(t).fast_info['shares'])
-        except Exception: return None
-    with ThreadPoolExecutor(6) as ex:
+        for i in range(3):
+            try: return int(yf.Ticker(t).fast_info['shares'])
+            except Exception: time.sleep(2 + 2 * i)
+        return None
+    with ThreadPoolExecutor(3) as ex:
         for t, s in zip(list(us), ex.map(shares, list(us))): us[t]['shares'] = s
     out = dict(asof=dt.date.today().isoformat(), kq150=[c for c, _ in kq], kr=kr, us=us)
-    ok_kr = sum(1 for v in kr.values() if v.get('upjong') or v.get('y_sector')); ok_us = sum(1 for v in us.values() if v.get('shares'))
+    ok_kr = sum(1 for v in kr.values() if v.get('upjong') and v.get('shares')); ok_us = sum(1 for v in us.values() if v.get('shares'))
     print(json.dumps(dict(kosdaq=len(kq), kr=len(kr), kr_with_upjong=ok_kr, us=len(us), us_with_shares=ok_us), ensure_ascii=False))
-    if len(kq) < 120 or ok_kr < 700 or len(us) < 450:
+    if len(kq) < 120 or ok_kr < 700 or len(us) < 450 or ok_us < 400:
         raise SystemExit('meta NOT written: too little data')
     json.dump(out, open(os.path.join(HERE, 'meta.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
 
