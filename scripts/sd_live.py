@@ -18,7 +18,7 @@ import numpy as np, pandas as pd
 AGE = {'D': 120, 'W': 250, 'M': 750}
 SETS = [(7, 3), (14, 3), (21, 3), (28, 3)]
 TF_KO = {'D': '일봉', 'W': '주봉', 'M': '월봉'}
-SU_KO = {'NOW': '과매도 확정 즉시', 'RETEST': '수요존 되돌림', 'FLIP': '공급존 돌파 후 되돌림', 'BREAK': '상단 돌파', 'ENTER': '존 진입 (알림)'}
+SU_KO = {'NOW': '과매도 확정 즉시', 'RETEST': '수요존 되돌림', 'FLIP': '공급존 돌파 후 되돌림', 'BREAK': '상단 돌파', 'ENTER': '존 진입 (알림)', 'SPRING': '스프링 (이탈 후 회복)'}
 HOW = {'target': '+10% 도달', 'stop': '손절', 'time': '120일 정리', 'open': '진행 중'}
 
 def rsi(c, n):
@@ -107,6 +107,24 @@ def scan_stock(df, mk, code, name):
                 else:
                     how, ret, days = outcome(h, c, jb + 1, float(c[jb]), bstop)
                     if how == 'open': rows.append(dict(brow, state='매수 후 진행 중', ret_now=round(ret * 100, 2), days_held=int(days)))
+            if kind == 'D':   # SPRING: this demand box formed under the bottom of the previous run's demand box after a close below it
+                j0 = k
+                while j0 > 0 and not zs[j0][4]: j0 -= 1          # first box of this run
+                a = j0 - 1
+                if a >= 0 and zs[a][0] == 'D':
+                    sa = d.searchsorted(zs[a][1], side='right'); ab = zs[a][2]
+                    if sa >= st - AGE[tf] and zb < ab and (c[sa:st] < ab).any():
+                        srow = dict(base, setup=SU_KO['SPRING'], spring_from=pd.Timestamp(zs[a][1]).strftime('%Y-%m-%d'), spring_level=round(ab, 2))
+                        if not len(above):
+                            rows.append(dict(srow, state='돌파 대기', entry=None, stop_dist=round((stop / zt - 1) * 100, 2), entry_date=None))
+                        else:
+                            js = st + above[0]
+                            srow.update(entry=round(float(c[js]), 2), entry_date=d[js].strftime('%Y-%m-%d'), stop_dist=round((stop / c[js] - 1) * 100, 2))
+                            if js == n - 1:
+                                rows.append(dict(srow, state='오늘 매수 신호'))
+                            else:
+                                how, ret, days = outcome(h, c, js + 1, float(c[js]), stop)
+                                if how == 'open': rows.append(dict(srow, state='매수 후 진행 중', ret_now=round(ret * 100, 2), days_held=int(days)))
             if kind == 'D' and st == n and first:   # zone confirmed on today's bar (N-th oversold bar)
                 rows.append(dict(base, setup=SU_KO['NOW'], state='오늘 매수 신호', entry=round(float(c[-1]), 2),
                                  stop_dist=round((stop / c[-1] - 1) * 100, 2), entry_date=base['date']))
@@ -138,7 +156,7 @@ def update_log(log, px_by_market):
         if df is None: continue
         d = df.index; t = d.searchsorted(pd.Timestamp(e['entry_date']))
         if t >= len(d) or d[t] != pd.Timestamp(e['entry_date']): continue
-        start = t + 1 if e['setup'] in (SU_KO['NOW'], SU_KO['BREAK'], SU_KO['ENTER']) else t   # NOW and BREAK buy at the close, so exits start the next day
+        start = t + 1 if e['setup'] in (SU_KO['NOW'], SU_KO['BREAK'], SU_KO['ENTER'], SU_KO['SPRING']) else t   # NOW and BREAK buy at the close, so exits start the next day
         if start >= len(d): continue
         how, ret, days = outcome(df.High.values, df.Close.values, start, e['entry'], e['stop'])
         e['status'] = HOW[how]; e['result_ret'] = round(ret * 100, 2); e['result_days'] = int(days)

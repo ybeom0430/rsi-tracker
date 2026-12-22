@@ -51,6 +51,14 @@ def stock(df, mk, code):
                     if len(ins) and c[st + ins[0]] > stop:
                         t = st + ins[0]; sig.append(('ENTER', t, c[t], stop, t + 1))
                 above = np.nonzero(cc[:lim] > zt)[0]
+                if kind == 'D' and len(above):   # SPRING: box formed under the broken bottom of the previous run's demand box
+                    j0 = k
+                    while j0 > 0 and not zs[j0][4]: j0 -= 1
+                    a = j0 - 1
+                    if a >= 0 and zs[a][0] == 'D':
+                        sa = d.searchsorted(zs[a][1], side='right'); ab = zs[a][2]
+                        if sa >= st - AGE[tf] and zb < ab and (c[sa:st] < ab).any():
+                            t = st + above[0]; sig.append(('SPRING', t, c[t], stop, t + 1))
                 if len(above):
                     t = st + above[0]; sig.append(('BREAK', t, c[t], zt * 0.98, t + 1))
                     touch = np.nonzero(ll[above[0] + 1:lim] <= zt)[0]
