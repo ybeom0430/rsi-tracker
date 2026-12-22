@@ -449,6 +449,20 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
         <div class="card"><h2>최고점 크기</h2><div class="muted">같은 매매들의 최고 수익률 분포(매수가 대비 %).</div><div class="chart" id="pk-gain"></div></div>
       </div>
       <div class="card" id="pk-read"></div>
+      <div class="card" id="pk-recent">
+        <h2>최근 1년 개별 종목 사례</h2>
+        <div class="muted">최근 약 1년 동안 실제로 나온 매수 신호 하나하나가 그 뒤 언제, 얼마까지 올랐는지입니다(위 표와 같은 계산, 손절선은 지킴). 잘 된 것만 고르지 않고 전부 보여 줍니다. 줄을 누르면 그 종목 차트로 넘어가 매수 지점과 결과를 볼 수 있습니다. 위의 시장·봉 버튼을 따릅니다. <span id="pr-asof"></span></div>
+        <div class="controls">
+          <label>매수 방식<select id="pr-su"><option value="">전체</option><option value="BREAK">상단 돌파</option><option value="ENTER">존 진입 (알림)</option><option value="RETEST">수요존 되돌림</option><option value="FLIP">공급존 돌파 후 되돌림</option><option value="NOW">과매도 확정 즉시</option><option value="SPRING">스프링 (이탈 후 회복)</option></select></label>
+          <label>최고점<select id="pr-pk"><option value="">전체</option><option value="10">+10% 이상 오름</option><option value="20">+20% 이상 오름</option><option value="lt">+10% 못 감</option></select></label>
+          <label>지금 규칙 결과<select id="pr-how"><option value="">전체</option><option value="target">+10% 도달</option><option value="stop">손절</option><option value="time">120일 정리</option><option value="open">진행 중</option></select></label>
+          <label>정렬<select id="pr-sort"><option value="date">최근 매수 순</option><option value="peak">최고 수익률 큰 순</option><option value="fast">최고점까지 빠른 순</option></select></label>
+          <label>종목<input type="search" id="pr-q" placeholder="이름 또는 코드"></label>
+        </div>
+        <div class="kpis" id="pr-kpis"></div>
+        <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">매수 방식 · 봉 · RSI</th><th>매수일</th><th>매수가</th><th>최고점 날 (며칠째)</th><th>최고가</th><th>최고 수익률</th><th>그날 RSI(14)</th><th class="l">지금 규칙 결과</th></tr></thead><tbody id="pr-rows"></tbody></table></div>
+        <div class="muted small" id="pr-count" style="margin-top:6px"></div>
+      </div>
     </div>
 
     <div class="panel" id="sd-chart">
@@ -681,7 +695,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const td = (tr, text, cls) => { const c = el('td', cls, text); tr.appendChild(c); return c; };
 const pill = (text, cls) => el('span', 'pill ' + cls, text);
 const verdictPill = (v) => v === '통제보다 좋음' ? pill('나음', 'p-vg') : v === '통제보다 나쁨' ? pill('못함', 'p-vb') : pill(v ? '차이 없음' : '–', 'p-neu');
-const statePill = (s) => pill(s, s === '오늘 매수 신호' ? 'p-sig' : s === '매수 후 진행 중' ? 'p-acc' : s === '+10% 도달' ? 'p-good' : s === '손절' ? 'p-bad' : 'p-neu');
+const statePill = (s) => pill(s, s === '오늘 매수 신호' ? 'p-sig' : s === '매수 후 진행 중' ? 'p-acc' : s.startsWith('+10% 도달') ? 'p-good' : s.startsWith('손절') ? 'p-bad' : 'p-neu');
 const emptyRow = (tb, cols, text) => { const tr = el('tr'); const c = td(tr, text, 'empty'); c.colSpan = cols; tb.appendChild(tr); };
 const matchQ = (d, q) => !q || String(d.name).toLowerCase().includes(q) || String(d.code).toLowerCase().includes(q);
 const GOOD = '통제보다 좋음';
@@ -1139,6 +1153,7 @@ function drawCase(mk, f, ix) {
   head.appendChild(h);
   // ---- view range ----
   const n = f.dates.length, span = +segVal('c-span') || n;
+  if (CS.focus && CS.focus.code === f.code) { const i = f.dates.indexOf(CS.focus.ymd); if (i >= 0) CS.view = { code: f.code, a: Math.max(0, i - 60), b: Math.min(n - 1, i + 140) }; CS.focus = null; }
   let [a, b] = CS.view && CS.view.code === f.code ? [CS.view.a, CS.view.b] : [Math.max(0, n - span), n - 1];
   const W = Math.max(360, box.clientWidth || 900), H = 440, m = { t: 12, r: 64, b: 26, l: 8 };
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
@@ -1445,6 +1460,51 @@ function renderPeak() {
   rd.appendChild(ul);
 }
 
+
+// recent per-stock cases
+const PR = { data: {} };
+function prLoad(mk) {
+  if (PR.data[mk]) return Promise.resolve(PR.data[mk]);
+  return fetch(`data/cases/${mk}_recent.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((j) => (PR.data[mk] = j)).catch(() => null);
+}
+function openCaseAt(mkk, code, su, tf, ymd, rsi) {
+  CS.code[mkk] = code; store.set('rt-c-' + mkk, code); CS.view = null; CS.focus = { code, ymd };
+  document.querySelectorAll('#c-mk button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.v === mkk)));
+  $('c-set').value = String(rsi); $('c-tf').value = tf; $('c-su').value = su;
+  setMain('sd'); setSub('sd', 'sd-chart'); setTimeout(() => $('sd-chart').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+}
+function renderPeakRecent() {
+  const mk = segVal('pk-mk') || '코스피', mkk = mk === '코스피' ? 'kr' : 'us', tfk = { 일봉: 'D', 주봉: 'W', 월봉: 'M' }[segVal('pk-tf') || '일봉'];
+  prLoad(mkk).then((j) => {
+    const tb = $('pr-rows'); tb.replaceChildren(); $('pr-kpis').replaceChildren();
+    if (!j) { emptyRow(tb, 9, '사례 자료를 불러오지 못했습니다.'); return; }
+    $('pr-asof').textContent = `기준일 ${j.asof} · 매주 토요일 아침 다시 계산`;
+    const su = val('pr-su'), pk = val('pr-pk'), how = val('pr-how'), q = val('pr-q').trim().toLowerCase(), sort = val('pr-sort');
+    let R = j.rows.filter((r) => r[3] === tfk && (!su || r[2] === su) && (!how || r[12] === how) && (!q || r[0].toLowerCase().includes(q) || r[1].toLowerCase().includes(q))
+      && (!pk || (pk === 'lt' ? (r[9] ?? 0) < 10 : (r[9] ?? -1) >= +pk)));
+    const key = { peak: (r) => -(r[9] ?? -999), date: (r) => -+r[4], fast: (r) => (r[9] ?? 0) >= 10 ? r[10] : 999 }[sort];
+    R.sort((a, b) => key(a) - key(b));
+    const done = R.filter((r) => r[9] != null), w = done.filter((r) => r[9] >= 10), med = (a) => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+    const kp = $('pr-kpis'); const k = (l, v, s) => { const b = el('div', 'kpi'); b.append(el('div', 'l', l), el('div', 'v', v), el('div', 's', s)); kp.appendChild(b); };
+    k('신호', `${R.length.toLocaleString()}건`, `종목 ${new Set(R.map((r) => r[0])).size.toLocaleString()}개`);
+    k('+10% 이상 오른 비율', done.length ? fmtP(w.length / done.length) : '–', `${w.length.toLocaleString()}건 (손절 전에)`);
+    k('오른 건의 최고점', w.length ? `+${med(w.map((r) => r[9])).toFixed(1)}%` : '–', '중앙값');
+    k('최고점까지', w.length ? `${med(w.map((r) => r[10]))}거래일` : '–', '중앙값 · 오른 건 기준');
+    const HOW = { target: '+10% 도달', stop: '손절', time: '120일 정리', open: '진행 중' }, cd = (x) => (x ? cDate(x) : '–');
+    if (!R.length) { emptyRow(tb, 9, '조건에 맞는 사례가 없습니다.'); $('pr-count').textContent = ''; return; }
+    R.slice(0, 300).forEach((r) => {
+      const tr = el('tr'); tr.style.cursor = 'pointer'; tr.title = '이 종목 차트로 보기';
+      td(tr, r[1], 'l nm'); td(tr, `${SU_NAME[r[2]]} · ${TFK[r[3]]} · RSI ${r[5].join('·')}`, 'l'); td(tr, cd(r[4])); td(tr, price(r[6], mk));
+      td(tr, r[7] ? `${cd(r[7])} (${r[10]}일째)` : '–'); td(tr, r[8] ? price(r[8], mk) : '–');
+      td(tr, r[9] == null ? '–' : sgn(r[9], 1), (r[9] ?? 0) >= 10 ? 'ok' : (r[9] ?? 0) < 0 ? 'bad' : '');
+      td(tr, r[11] == null ? '–' : String(r[11])); td(tr, '', 'l').appendChild(statePill(HOW[r[12]] + (r[12] === 'open' ? '' : ` ${sgn(r[13], 1)}`)));
+      tr.addEventListener('click', () => openCaseAt(mkk, r[0], r[2], r[3], r[4], r[5][0]));
+      tb.appendChild(tr);
+    });
+    $('pr-count').textContent = R.length > 300 ? `위에서 300건만 보여 줍니다(전체 ${R.length.toLocaleString()}건). 매수 방식·종목으로 좁혀 보세요.` : '';
+  });
+}
+
 function renderAll() {
   if (!D._ready) return;
   renderMethods(); fillSearchList(); if (SV.key) renderStockView();
@@ -1456,7 +1516,7 @@ function renderAll() {
   $('cnt-p-intra').textContent = new Set((D.sdIntra || []).filter((d) => d.date === kstToday() && d.state !== '사라짐' && proOk(d)).map((d) => d.code)).size;
   $('cnt-sd-intra').textContent = new Set((D.sdIntra || []).filter((d) => d.date === kstToday() && d.state !== '사라짐' && myOk(d)).map((d) => d.code)).size;
   $('cnt-dv-today').textContent = new Set(dvCur().filter((d) => d.new_today === true).map((d) => d.market + d.code)).size;
-  const R = { 'p-sum': renderProSum, 'p-today': () => renderSdToday('pt', proOk), 'p-intra': () => renderSdIntra('pi', proOk), 'p-log': () => renderSdLog('pl', proOk), 'sd-sum': renderSdSummary, 'sd-now': renderSdNow, 'sd-today': renderSdToday, 'sd-intra': renderSdIntra, 'sd-log': renderSdLog, 'sd-chart': renderCase, 'sd-peak': renderPeak,
+  const R = { 'p-sum': renderProSum, 'p-today': () => renderSdToday('pt', proOk), 'p-intra': () => renderSdIntra('pi', proOk), 'p-log': () => renderSdLog('pl', proOk), 'sd-sum': renderSdSummary, 'sd-now': renderSdNow, 'sd-today': renderSdToday, 'sd-intra': renderSdIntra, 'sd-log': renderSdLog, 'sd-chart': renderCase, 'sd-peak': () => { renderPeak(); renderPeakRecent(); },
     'dv-sum': renderDvSummary, 'dv-now': renderDvNow, 'dv-today': renderDvToday, 'dv-log': renderDvLog, 'both-p': renderBoth };
   Object.entries(R).forEach(([id, fn]) => { if (on(id)) { try { fn(); } catch (e) { console.error(id, e); } } });
 }

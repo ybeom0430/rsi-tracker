@@ -89,9 +89,38 @@ def stock(df, mk, code):
                 zone_cols=['tf', 'rsi_len', 'kind', 'i_start', 'i_end', 'bottom', 'top', 'zone_date', 'alive'],
                 trade_cols=['setup', 'zone', 'i_buy', 'px', 'stop', 'i_exit', 'how', 'ret', 'ctrl_ret', 'ctrl_hit'])
 
+RECENT_DAYS = 260   # about a year of trading days for the "recent cases" list of the sell-timing tab
+
+def _rsi14(c):
+    c = np.asarray(c, float); d = np.diff(c, prepend=c[0])
+    up = pd.Series(np.clip(d, 0, None)).ewm(alpha=1 / 14, adjust=False).mean().values
+    dn = pd.Series(np.clip(-d, 0, None)).ewm(alpha=1 / 14, adjust=False).mean().values
+    return 100 - 100 / (1 + up / np.where(dn == 0, 1e-12, dn))
+
+def recent_rows(r):
+    """Hindsight peak of every buy signal of the last RECENT_DAYS trading days in one case file: the highest high from the
+    first day the trade could be sold to the stop close / day 120 / today. One row per stock, day, setup and timeframe
+    (the RSI settings that gave it are listed)."""
+    d, h, c = r['dates'], r['h'], r['c']; n = len(d); rs = _rsi14(c); first = max(0, n - RECENT_DAYS)
+    out = {}
+    for t in r['trades']:
+        su, zi, ib, px, stop, ie, how, ret = t[:8]
+        if ib < first: continue
+        z = r['zones'][zi]; s0 = ib if su in ('RETEST', 'FLIP') else ib + 1
+        end = min(n, ib + 121)
+        if how == 'stop': end = min(end, ie + 1)
+        if s0 >= end: pk, j = None, None
+        else:
+            j = s0 + int(np.argmax(h[s0:end])); pk = h[j]
+        key = (su, z[0], ib)
+        if key in out: out[key][3].append(z[1]); continue
+        out[key] = [su, z[0], d[ib], [z[1]], px, d[j] if j is not None else None, pk, round((pk / px - 1) * 100, 2) if pk else None,
+                    (j - ib) if j is not None else None, round(float(rs[j]), 1) if j is not None else None, how, ret, n - ib - 1]
+    return list(out.values())
+
 def write(px, names, mk, outdir):
     os.makedirs(os.path.join(outdir, mk), exist_ok=True)
-    idx = []
+    idx, recent = [], []
     last = max(df.index[-1] for df in px.values())
     for code, df in px.items():
         if df.index[-1] != last: continue
@@ -100,9 +129,13 @@ def write(px, names, mk, outdir):
         r['name'] = names.get(code, code)
         with open(os.path.join(outdir, mk, f'{code}.json'), 'w') as f:
             json.dump(r, f, ensure_ascii=False, separators=(',', ':'))
+        recent.extend([[code, r['name']] + x for x in recent_rows(r)])
         tr = [t for t in r['trades'] if t[6] != 'open']
         idx.append([code, r['name'], len(r['trades']), sum(t[6] == 'target' for t in tr), len(tr)])
     with open(os.path.join(outdir, f'{mk}_index.json'), 'w') as f:
         json.dump(dict(asof=last.strftime('%Y-%m-%d'), cols=['code', 'name', 'signals', 'hits', 'done'], rows=idx),
                   f, ensure_ascii=False, separators=(',', ':'))
+    with open(os.path.join(outdir, f'{mk}_recent.json'), 'w') as f:
+        json.dump(dict(asof=last.strftime('%Y-%m-%d'), cols=['code', 'name', 'setup', 'tf', 'date', 'rsi', 'px', 'peak_date', 'peak',
+                       'peak_ret', 'peak_day', 'peak_rsi', 'how', 'ret', 'age'], rows=recent), f, ensure_ascii=False, separators=(',', ':'))
     return len(idx)
