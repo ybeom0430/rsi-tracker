@@ -266,13 +266,13 @@ def main():
     def sector_cap(r):   # industry (Naver for Korea, GICS for the US) and market cap = listed shares x price
         m = (meta.get('us') if r['market'] == '미국 S&P500' else meta.get('kr') or {}) or {}
         m = m.get(str(r['code']), {})
-        sec = m.get('sector') if r['market'] == '미국 S&P500' else m.get('upjong')
+        sec = sd_live.sector_of(r['market'], m); ind = m.get('sub') if r['market'] == '미국 S&P500' else m.get('upjong')
         p = r.get('entry') or r.get('close'); sh = m.get('shares')
         cap = round(sh * p / (1e9 if r['market'] == '미국 S&P500' else 1e8), 1) if sh and p else None   # US $B, Korea 억원
-        return sec, cap
+        return sec, ind, cap
     for r in sdrows:
         r['idx_trend'] = idx_trend(r['market'], r.get('entry_date') or r['date'])
-        r['sector'], r['mcap'] = sector_cap(r)
+        r['sector'], r['industry'], r['mcap'] = sector_cap(r)
     for r in sdrows:
         st = sdstats.get(f"{r['market']}|{r['setup']}|{r['tf']}|{r['setting']}", {})
         al = sdstats.get(f"{r['market']}|{r['setup']}|{r['tf']}|합산", {})
@@ -305,9 +305,9 @@ def main():
             e.update({k: v for k, v in sd_live.pro_fields(df, e['entry_date'], e['setup']).items() if k != 'ma200'})
             e['idx_trend'] = idx_trend(e['market'], e['entry_date']); e.setdefault('ov_old', None)
         for e in L.values():
-            if e.get('sector') is None or e.get('mcap') is None:
-                sec, cap = sector_cap(dict(e, close=e.get('entry')))
-                e['sector'] = e.get('sector') or sec; e['mcap'] = e.get('mcap') or cap
+            if e.get('sector') is None or e.get('mcap') is None or 'industry' not in e:
+                sec, ind, cap = sector_cap(dict(e, close=e.get('entry')))
+                e['sector'] = e.get('sector') or sec; e['industry'] = e.get('industry') or ind; e['mcap'] = e.get('mcap') or cap
     backfill_pro(sdlog)
     if a.ilog and os.path.exists(a.ilog):   # intraday record: grade it the same way, and mark whether the close confirmed each signal
         ilog = {r['id']: r for r in json.load(open(a.ilog))['rows']}

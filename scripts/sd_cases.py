@@ -11,7 +11,7 @@ import numpy as np, pandas as pd
 from sd_live import zones, AGE, SETS
 
 YEARS = 3
-COST = {'kr': 0.30, 'us': 0.10}
+COST = {'kr': 0.30, 'kq': 0.30, 'us': 0.10}
 
 def trade(h, c, t, px, stop):
     for j in range(t, min(len(c), t + 121)):
@@ -81,7 +81,7 @@ def stock(df, mk, code):
                                round(float(ret) * 100 - (0 if how == 'open' else COST[mk]), 2),
                                round(float(np.mean(cr)) * 100 - COST[mk], 2) if cr else None,
                                round(float(np.mean([x >= 0.0999 for x in cr])), 3) if cr else None])
-    dec = 0 if mk == 'kr' else 2
+    dec = 0 if mk in ('kr', 'kq') else 2
     rnd = (lambda v: [int(round(x)) for x in v]) if dec == 0 else (lambda v: [round(float(x), 2) for x in v])
     return dict(code=code, d0=d[w0].strftime('%Y-%m-%d'), dates=[x.strftime('%y%m%d') for x in d[w0:]],
                 o=rnd(o[w0:]), h=rnd(h[w0:]), l=rnd(l[w0:]), c=rnd(c[w0:]),

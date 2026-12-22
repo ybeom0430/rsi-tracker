@@ -62,7 +62,30 @@ def outcome(h, c, t, px, stop):
 
 LIMIT_SETUPS = None   # set below, after SU_KO
 
-FEAT = ['trend_ok', 'vol_ratio', 'rsi14', 'ret20', 'ret60', 'off_high60', 'gap', 'idx_trend', 'ov_old', 'sector', 'mcap']   # stored with every signal
+# Korean industries (Naver) grouped into the 11 GICS sectors, so Korea and the US use the same sector names
+_KR_SEC = {
+  '정보기술': ['반도체와반도체장비', '전자장비와기기', 'IT서비스', '통신장비', '소프트웨어', '핸드셋', '디스플레이장비및부품', '전자제품', '디스플레이패널', '컴퓨터와주변기기', '사무용전자제품'],
+  '커뮤니케이션': ['방송과엔터테인먼트', '게임엔터테인먼트', '양방향미디어와서비스', '무선통신서비스', '광고', '출판', '다각화된통신서비스'],
+  '경기소비재': ['자동차부품', '자동차', '섬유,의류,신발,호화품', '백화점과일반상점', '호텔,레스토랑,레저', '가구', '가정용기기와용품', '교육서비스', '레저용장비와제품', '전문소매', '인터넷과카탈로그소매'],
+  '필수소비재': ['식품', '화장품', '음료', '식품과기본식료품소매', '가정용품', '담배'],
+  '헬스케어': ['제약', '생물공학', '건강관리장비와용품', '생명과학도구및서비스', '건강관리업체및서비스', '건강관리기술'],
+  '금융': ['증권', '은행', '손해보험', '생명보험', '창업투자', '카드', '기타금융'],
+  '산업재': ['기계', '건설', '전기장비', '전기제품', '조선', '복합기업', '우주항공과국방', '항공화물운송과물류', '상업서비스와공급품', '해운사', '항공사', '무역회사와판매업체', '도로와철도운송', '운송인프라', '건축제품', '판매업체', '문구류'],
+  '소재': ['화학', '철강', '건축자재', '비철금속', '포장재', '종이와목재'],
+  '에너지': ['에너지장비및서비스', '석유와가스'],
+  '유틸리티': ['가스유틸리티', '전기유틸리티', '복합유틸리티'],
+  '부동산': ['부동산']}
+KR_SECTOR = {ind: sec for sec, inds in _KR_SEC.items() for ind in inds}
+US_SECTOR = {'Information Technology': '정보기술', 'Communication Services': '커뮤니케이션', 'Consumer Discretionary': '경기소비재',
+             'Consumer Staples': '필수소비재', 'Health Care': '헬스케어', 'Financials': '금융', 'Industrials': '산업재', 'Materials': '소재',
+             'Energy': '에너지', 'Utilities': '유틸리티', 'Real Estate': '부동산'}
+
+def sector_of(market, m):
+    """11-sector group for a meta.json entry (Korea: Naver industry, US: GICS sector)."""
+    if not m: return None
+    return US_SECTOR.get(m.get('sector')) if market == '미국 S&P500' else KR_SECTOR.get(m.get('upjong'))
+
+FEAT = ['trend_ok', 'vol_ratio', 'rsi14', 'ret20', 'ret60', 'off_high60', 'gap', 'idx_trend', 'ov_old', 'sector', 'industry', 'mcap']   # stored with every signal
 
 def _rsi14_last(c, t):
     """Wilder RSI(14) of closes c[:t+1] (same smoothing as Pine rsi())."""

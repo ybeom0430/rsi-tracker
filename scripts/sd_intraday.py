@@ -45,6 +45,13 @@ def main():
         if len(names) < 500: raise ValueError('short listing')
     except Exception:
         names = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kr_universe.json')))
+    mkt = {c: '코스피' for c in names}
+    meta = {'kr': {}}
+    try:   # KOSDAQ: the 150 largest (meta.json)
+        meta = json.load(open(os.path.join(here, 'meta.json')))
+        for c in meta.get('kq150', []): names.setdefault(c, meta['kr'].get(c, {}).get('name', c)); mkt.setdefault(c, '코스닥150')
+    except Exception:
+        pass
     px = {}
     with ThreadPoolExecutor(8) as ex:
         for c, df in zip(names, ex.map(naver, names)):
@@ -59,14 +66,19 @@ def main():
         if p.get('date') == today: prev = {r['id']: r for r in p['rows']}
     rows = []
     for code, df in fresh.items():
-        for r in sd_live.scan_stock(df, '코스피', code, names.get(code, code)):
+        for r in sd_live.scan_stock(df, mkt.get(code, '코스피'), code, names.get(code, code)):
             if r['state'] != '오늘 매수 신호': continue
-            st = stats.get(f"코스피|{r['setup']}|{r['tf']}|{r['setting']}", {})
-            al = stats.get(f"코스피|{r['setup']}|{r['tf']}|합산", {})
+            st = stats.get(f"{r['market']}|{r['setup']}|{r['tf']}|{r['setting']}", {})
+            al = stats.get(f"{r['market']}|{r['setup']}|{r['tf']}|합산", {})
             r.update(bt_n=st.get('n'), bt_hit=st.get('hit'), bt_ret=st.get('ret'), bt_verdict_all=al.get('verdict2'),
                      price_now=r['close'], change_from_entry=round((r['close'] / r['entry'] - 1) * 100, 2) if r.get('entry') else None,
                      provisional='종가 전에는 바뀔 수 있음' if r['setup'] == '과매도 확정 즉시' else '터치 확인됨(종가 전 손절 가능)')
-            r['id'] = f"{code}|{r['tf']}|{r['setting']}|{r['setup']}"
+            r['id'] = f"{r['market']}|{code}|{r['tf']}|{r['setting']}|{r['setup']}"
+            try:
+                mm = meta['kr'].get(code, {}); r['sector'] = sd_live.sector_of(r['market'], mm); r['industry'] = mm.get('upjong')
+                r['mcap'] = round(mm['shares'] * float(r.get('entry') or r['close']) / 1e8, 1) if mm.get('shares') else None
+            except Exception:
+                pass
             old = prev.get(r['id'])
             r['first_seen'] = old['first_seen'] if old else now
             r['first_price'] = old['first_price'] if old else r['close']
@@ -76,10 +88,10 @@ def main():
     if a.ilog and os.path.exists(a.ilog): ilog = {r['id']: r for r in json.load(open(a.ilog))['rows']}
     LIMIT = (sd_live.SU_KO['RETEST'], sd_live.SU_KO['FLIP'])
     for r in rows:
-        lid = f"코스피|{r['code']}|{r['tf']}|{r['setting']}|{today}|{r['setup']}|장중"
+        lid = f"{r['market']}|{r['code']}|{r['tf']}|{r['setting']}|{today}|{r['setup']}|장중"
         if lid in ilog: continue
         ent = float(r['entry']) if r['setup'] in LIMIT and r.get('entry') else float(r['first_price'])
-        ilog[lid] = dict(id=lid, market='코스피', code=r['code'], name=r['name'], tf=r['tf'], setting=r['setting'], setup=r['setup'],
+        ilog[lid] = dict(id=lid, market=r['market'], code=r['code'], name=r['name'], tf=r['tf'], setting=r['setting'], setup=r['setup'],
                          entry_date=today, first_seen=r['first_seen'], entry=round(ent, 2), stop=r['stop'], stop_dist=round((r['stop'] / ent - 1) * 100, 2),
                          zone_bottom=r['zone_bottom'], zone_top=r['zone_top'], bt_hit=r.get('bt_hit'), bt_verdict=r.get('bt_verdict_all'),
                          **{k: r.get(k) for k in sd_live.FEAT}, vol_partial=True,
@@ -91,7 +103,7 @@ def main():
     gone += [v for k, v in prev.items() if v.get('state') == '사라짐' and k not in {r['id'] for r in rows}]
     for r in rows: r['last_seen'] = now
     out = {'date': today, 'scanned_at': now, 'stocks_scanned': len(fresh), 'rows': rows + gone,
-           'meta': [{'label': '기준', 'value': f'{today} {now} KST 장중 시세 기준 잠정 신호 (코스피 {len(fresh)}종목). 처음 잡힌 시각·가격은 장중 기록(sd_ilog.json)에 따로 쌓음.'},
+           'meta': [{'label': '기준', 'value': f'{today} {now} KST 장중 시세 기준 잠정 신호 (코스피·코스닥150 {len(fresh)}종목). 처음 잡힌 시각·가격은 장중 기록(sd_ilog.json)에 따로 쌓음.'},
                     {'label': 'sd_intraday.py', 'value': open(__file__).read(), 'type': 'code', 'lang': 'python'}]}
     json.dump(out, open(f'{a.out}/sd_intraday.json', 'w'), ensure_ascii=False)
     print(json.dumps({'date': today, 'scanned_at': now, 'stocks': len(fresh), 'signals': len(rows),
