@@ -1526,7 +1526,9 @@ Promise.all(Object.entries(FILES).map(([k, f]) => fetch('data/' + f, { cache: 'n
   const s = (D.summary || [])[0];
   $('status').innerHTML = '';
   if (s) {
-    $('status').append('코스피 ', el('b', '', s.asof_kr), ' · 미국 ', el('b', '', s.asof_us), ' 종가 기준', el('br'), `전체 계산 ${s.run_at}`);
+    $('status').append('코스피 ', el('b', '', s.asof_kr), ' · 미국 ', el('b', '', s.asof_us), ' 종가 기준', el('br'), `종가 전체 계산 ${s.run_at}`);
+    const it = (D.sdIntra || []).filter((d) => d.date === kstToday()).map((d) => d.last_seen || d.first_seen).sort().pop();
+    if (it) $('status').append(el('br'), '장중 신호 확인 ', el('b', '', `오늘 ${it}`));
   } else $('status').textContent = '데이터를 불러오지 못했습니다.';
   setMain(store.get('rt-main', 'sd'));
 });
