@@ -225,6 +225,17 @@ def main():
         for code, df in px.items():
             if df.index[-1] != last: continue
             sdrows += sd_live.scan_stock(df, MK_KO[mk], code, names.get(code, code))
+    idx_ma = {}   # market index above its 200-day average on each day (공통점 분석)
+    for mk, (px, names, idx) in data.items():
+        ii = idx.dropna(); idx_ma[MK_KO[mk]] = (ii > ii.rolling(200).mean()).where(ii.rolling(200).mean().notna())
+    def idx_trend(market, date):
+        sr = idx_ma.get(market)
+        if sr is None or not len(sr): return None
+        v = sr.asof(pd.Timestamp(date)) if pd.Timestamp(date) >= sr.index[0] else None
+        return None if v is None or pd.isna(v) else bool(v)
+    FEATS = sd_live.FEAT
+    for r in sdrows:
+        r['idx_trend'] = idx_trend(r['market'], r.get('entry_date') or r['date'])
     for r in sdrows:
         st = sdstats.get(f"{r['market']}|{r['setup']}|{r['tf']}|{r['setting']}", {})
         al = sdstats.get(f"{r['market']}|{r['setup']}|{r['tf']}|합산", {})
@@ -236,12 +247,12 @@ def main():
             if lid in sdlog and sdlog[lid]['status'] == '진행 중' and sdlog[lid]['entry_date'] == r['date']:
                 # the same day computed again: keep the entry price in step with the latest (final) data
                 sdlog[lid].update(entry=r['entry'], stop=r['stop'], stop_dist=r['stop_dist'], zone_bottom=r['zone_bottom'], zone_top=r['zone_top'],
-                                  trend_ok=r.get('trend_ok'), vol_ratio=r.get('vol_ratio'))
+                                  **{k: r.get(k) for k in FEATS})
             if lid not in sdlog:
                 sdlog[lid] = dict(id=lid, market=r['market'], code=r['code'], name=r['name'], tf=r['tf'], setting=r['setting'], setup=r['setup'],
                                   entry_date=r['entry_date'], entry=r['entry'], stop=r['stop'], stop_dist=r['stop_dist'], zone_bottom=r['zone_bottom'],
                                   zone_top=r['zone_top'], bt_hit=r['bt_hit'], bt_verdict=r['bt_verdict'], status='진행 중', result_ret=0.0,
-                                  result_days=0, logged_at=run_at, trend_ok=r.get('trend_ok'), vol_ratio=r.get('vol_ratio'))
+                                  result_days=0, logged_at=run_at, **{k: r.get(k) for k in FEATS})
     if a.cases:   # per-stock case charts (weekly)
         import sd_cases
         for mk, (px, names, _) in data.items(): print('cases', mk, sd_cases.write(px, names, mk, a.cases))
@@ -249,12 +260,13 @@ def main():
     pxm = {MK_KO[mk]: v[0] for mk, v in data.items()}
     def backfill_pro(L):   # trend / volume on the buy day for records made before these fields existed (tab ④)
         for e in L.values():
-            if 'trend_ok' in e: continue
+            if 'rsi14' in e and 'idx_trend' in e: continue
             df = pxm.get(e['market'], {}).get(e['code'])
             if df is None: continue
             df = df[(df.Close > 0) & (df.Low > 0)]
             if pd.Timestamp(e['entry_date']) not in df.index: continue
             e.update({k: v for k, v in sd_live.pro_fields(df, e['entry_date'], e['setup']).items() if k != 'ma200'})
+            e['idx_trend'] = idx_trend(e['market'], e['entry_date']); e.setdefault('ov_old', None)
     backfill_pro(sdlog)
     if a.ilog and os.path.exists(a.ilog):   # intraday record: grade it the same way, and mark whether the close confirmed each signal
         ilog = {r['id']: r for r in json.load(open(a.ilog))['rows']}

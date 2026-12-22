@@ -62,20 +62,55 @@ def outcome(h, c, t, px, stop):
 
 LIMIT_SETUPS = None   # set below, after SU_KO
 
+FEAT = ['trend_ok', 'vol_ratio', 'rsi14', 'ret20', 'ret60', 'off_high60', 'gap', 'idx_trend', 'ov_old']   # stored with every signal
+
+def _rsi14_last(c, t):
+    """Wilder RSI(14) of closes c[:t+1] (same smoothing as Pine rsi())."""
+    x = c[max(0, t - 300):t + 1]
+    if len(x) < 30: return None
+    d = np.diff(x); up = pd.Series(np.clip(d, 0, None)).ewm(alpha=1 / 14, adjust=False).mean().values[-1]
+    dn = pd.Series(np.clip(-d, 0, None)).ewm(alpha=1 / 14, adjust=False).mean().values[-1]
+    return round(float(100 - 100 / (1 + up / dn)) if dn > 0 else 100.0, 1)
+
 def pro_fields(df, date, setup):
-    """Conditions for tab ④ on the buy day: trend_ok = close above its 200-day average (limit-order setups RETEST/FLIP buy during
-    the day, so they use the day before); vol_ratio = that day's volume / the previous 20 days' average (None for RETEST/FLIP)."""
+    """What the market looked like on the buy day (tab ② conditions and the "공통점 분석" tab).
+    trend_ok = close above its 200-day average; vol_ratio = that day's volume / the previous 20 days' average;
+    rsi14, ret20/ret60 = % change over 20/60 trading days, off_high60 = % below the 60-day high, gap = % open vs previous close.
+    Limit-order setups RETEST/FLIP buy during the day, so they use the day before and have no volume or gap."""
     d = df.index; t = d.searchsorted(pd.Timestamp(date))
     if t >= len(d): t = len(d) - 1
     lim = setup in (SU_KO['RETEST'], SU_KO['FLIP'])
     tt = t - 1 if lim else t
-    c = df.Close.values; out = dict(trend_ok=None, vol_ratio=None, ma200=None)
+    c = df.Close.values; h = df.High.values; o = df.Open.values
+    out = dict(trend_ok=None, vol_ratio=None, ma200=None, rsi14=None, ret20=None, ret60=None, off_high60=None, gap=None)
+    if tt < 1: return out
     if tt >= 199:
         ma = float(c[tt - 199:tt + 1].mean()); out.update(trend_ok=bool(c[tt] > ma), ma200=round(ma, 2))
     if not lim and t >= 20 and 'Volume' in df:
         v = df.Volume.values; a = float(v[t - 20:t].mean())
         if a > 0: out['vol_ratio'] = round(float(v[t]) / a, 2)
+    out['rsi14'] = _rsi14_last(c, tt)
+    if tt >= 20: out['ret20'] = round((c[tt] / c[tt - 20] - 1) * 100, 1)
+    if tt >= 60: out['ret60'] = round((c[tt] / c[tt - 60] - 1) * 100, 1)
+    if tt >= 59: out['off_high60'] = round((c[tt] / h[tt - 59:tt + 1].max() - 1) * 100, 1)
+    if not lim: out['gap'] = round((o[t] / c[t - 1] - 1) * 100, 2)
     return out
+
+def old_overlap(zs, k, d):
+    """True if zone k sits at the price level of an older box (the box ending an earlier RSI run, not the run right before,
+    formed within 250 trading days before this run started). Backtest: such boxes did worse."""
+    j0 = k
+    while j0 > 0 and not zs[j0][4]: j0 -= 1
+    start = d.searchsorted(zs[j0][1]); zb, zt = zs[k][2], zs[k][3]
+    m = j0 - 1; runs = 0
+    while m >= 0:
+        if m + 1 < len(zs) and not zs[m + 1][4] and m + 1 != j0: m -= 1; continue   # not the last box of its run
+        runs += 1
+        if d.searchsorted(zs[m][1]) < start - 250: break
+        if runs >= 2 and zs[m][2] <= zt and zs[m][3] >= zb: return True
+        while m > 0 and not zs[m][4]: m -= 1   # jump to the start of that run
+        m -= 1
+    return False
 
 def add_pro(df, rows):
     df = df[(df.Close > 0) & (df.Low > 0)]
@@ -102,7 +137,7 @@ def scan_stock(df, mk, code, name):
             prev_mid = (zs[k - 1][2] + zs[k - 1][3]) / 2 if k else np.nan
             base = dict(market=mk, code=code, name=name, tf=TF_KO[tf], setting=f'RSI {ln}·{N}봉', rsi_len=ln, conf=N,
                         kind='수요존' if kind == 'D' else '공급존', zone_date=pd.Timestamp(when).strftime('%Y-%m-%d'),
-                        zone_bottom=round(zb, 2), zone_top=round(zt, 2), stop=round(stop, 2), close=round(float(c[-1]), 2),
+                        zone_bottom=round(zb, 2), zone_top=round(zt, 2), stop=round(stop, 2), close=round(float(c[-1]), 2), ov_old=old_overlap(zs, k, d),
                         stairs=bool(k and (zb + zt) / 2 > prev_mid), date=d[-1].strftime('%Y-%m-%d'),
                         to_top=round((zt / c[-1] - 1) * 100, 2))
             setup = 'RETEST' if kind == 'D' else 'FLIP'
