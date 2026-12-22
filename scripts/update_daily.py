@@ -23,6 +23,13 @@ if n(os.path.join(out, 'log.json')) < n(os.path.join(D, 'log.json')): bad.append
 if n(os.path.join(out, 'sd_log.json')) < n(os.path.join(D, 'sd_log.json')): bad.append('sd_log got shorter')
 if bad:
     print('NOT UPDATED:', '; '.join(bad)); sys.exit(1)
+try:   # a data source that returns an older last day than we already show (e.g. Yahoo's blank bar for the last day) must not move the page back
+    prev = json.load(open(os.path.join(D, 'summary.json')))['rows'][0]
+    back = [k for k in ('asof_kr', 'asof_us') if prev.get(k) and s.get(k) and s[k] < prev[k]]
+    if back:
+        print('NOT UPDATED: last day went back', {k: (prev[k], s[k]) for k in back}); sys.exit(1)
+except (OSError, KeyError, IndexError, ValueError):
+    pass
 for src, dst in [('current.json', 'current.json'), ('log.json', 'log.json'), ('summary_rows.json', 'summary.json'),
                  ('calibration_live.json', 'calibration_live.json'), ('sd_current.json', 'sd_current.json'), ('sd_log.json', 'sd_log.json')]:
     shutil.copy(os.path.join(out, src), os.path.join(D, dst))
