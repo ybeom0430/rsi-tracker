@@ -27,6 +27,11 @@ header.top h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
 header.top .sub { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
 .status { font-size: 13px; color: var(--muted); text-align: right; }
 .status b { color: var(--fg); }
+tr.det-row { cursor: pointer; }
+tr.det-row:hover td { background: rgba(127,127,127,.08); }
+.det-tog { font-size: 11.5px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+tr.det-x > td { padding: 6px 10px 14px 28px; background: rgba(127,127,127,.05); }
+tr.det-x .tw { max-height: 360px; }
 .gsearch { display: flex; gap: 8px; align-items: center; margin: 0 0 14px; flex-wrap: wrap; }
 .gsearch input { flex: 1 1 320px; max-width: 520px; font-size: 15px; padding: 10px 14px; border-radius: 10px; }
 .gsearch .hint { font-size: 12.5px; color: var(--muted); }
@@ -204,6 +209,7 @@ details.mexp { margin: 4px 0 10px; } details.mexp > summary { cursor: pointer; c
           <label>시장<select id="sd-det-mk"><option>코스피</option><option>미국 S&amp;P500</option></select></label>
           <label>RSI 설정<select id="sd-det-set"><option value="합산">4개 설정 합산</option><option>RSI 7·3봉</option><option value="RSI 14·3봉">RSI 14·3봉 (트레이딩뷰 기본)</option><option>RSI 21·3봉</option><option>RSI 28·3봉</option></select></label>
         </div>
+        <div class="muted small" style="margin:4px 0 6px">실전 기록이 있는 줄을 누르면 그 방식·봉에 기록된 종목과 결과가 펼쳐집니다. 종목 이름을 누르면 그 종목을 한눈에 봅니다.</div>
         <div class="tw"><table><thead><tr><th class="l">매수 방식</th><th class="l">봉</th><th>과거 매매 수</th><th>+10% 도달</th><th>본전 승률</th><th>매매당 수익</th><th class="l">같은 날 통제 대비</th><th>실전 확정</th><th>실전 +10% 도달</th></tr></thead><tbody id="sd-det"></tbody></table></div>
       </div>
     </div>
@@ -610,10 +616,30 @@ function renderSdSummary() {
     td(tr, fmtP(d.hit), num(d.hit) > num(d.breakeven) ? 'ok' : 'bad'); td(tr, fmtP(d.breakeven)); td(tr, sgn(d.ret, 2), num(d.ret) < 0 ? 'bad' : '');
     td(tr, '', 'l').appendChild(verdictPill(d.verdict2));
     const g = L.filter((x) => x.market === dmk && x.setup === d.setup && x.tf === d.tf && (dset === '합산' || x.setting === dset)), cc = g.filter((x) => x.status !== '진행 중');
-    td(tr, g.length ? `${cc.length} / ${g.length}` : '–'); td(tr, cc.length ? fmtP(cc.filter((x) => x.status === '+10% 도달').length / cc.length, 0) : '–');
+    const lc = td(tr, g.length ? `${cc.length} / ${g.length} ` : '–'); td(tr, cc.length ? fmtP(cc.filter((x) => x.status === '+10% 도달').length / cc.length, 0) : '–');
     tb.appendChild(tr);
+    if (!g.length) return;
+    const key = `${dmk}|${d.setup}|${d.tf}|${dset}`, open = DET_OPEN.has(key);
+    lc.appendChild(el('span', 'det-tog', open ? '▾ 접기' : '▸ 종목'));
+    tr.classList.add('det-row'); tr.title = '눌러서 실전 기록 종목 보기';
+    tr.addEventListener('click', () => { open ? DET_OPEN.delete(key) : DET_OPEN.add(key); renderSdSummary(); });
+    if (!open) return;
+    const xr = el('tr', 'det-x'), xc = el('td'); xc.colSpan = 9; xr.appendChild(xc);
+    const rows = g.slice().sort((a, b) => (a.status === '진행 중') - (b.status === '진행 중') || (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : 0));
+    const w = el('div', 'tw'), t = el('table'), th = el('thead'), hr = el('tr'), b2 = el('tbody');
+    [['종목', 'l'], ['설정', 'l'], ['매수일'], ['매수가'], ['손절가'], ['예측(과거)'], ['결과', 'l'], ['손익'], ['경과일']].forEach(([h, c]) => hr.appendChild(el('th', c || '', h)));
+    th.appendChild(hr); t.append(th, b2); w.appendChild(t); xc.appendChild(w);
+    rows.forEach((x) => {
+      const r = el('tr'), nm = td(r, '', 'l nm'), a = el('a', '', x.name); a.href = '#'; a.title = '이 종목 한눈에 보기';
+      a.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); $('g-q').value = `${x.name} (${x.code})`; openStock({ mk: x.market, code: String(x.code), name: x.name }); });
+      nm.appendChild(a); td(r, x.setting, 'l'); td(r, x.entry_date); td(r, price(x.entry, x.market)); td(r, price(x.stop, x.market)); td(r, fmtP(x.bt_hit));
+      td(r, '', 'l').appendChild(statePill(x.status)); td(r, sgn(x.result_ret), num(x.result_ret) >= 0 ? 'ok' : 'bad'); td(r, String(x.result_days));
+      b2.appendChild(r);
+    });
+    tb.appendChild(xr);
   });
 }
+const DET_OPEN = new Set();
 function renderSdNow() {
   const mk = val('n-mk'), st = val('n-st'), su = val('n-su'), tf = val('n-tf'), q = val('n-q').trim().toLowerCase(), good = val('n-good');
   let rows = sdCur().filter((d) => (!mk || d.market === mk) && (!st || d.state === st) && (!su || d.setup === su) && (!tf || d.tf === tf) && (!good || d.bt_verdict_all === GOOD) && matchQ(d, q));
