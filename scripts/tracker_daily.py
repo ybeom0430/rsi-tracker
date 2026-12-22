@@ -182,6 +182,9 @@ def main():
                                               result_ret=round(float(ret), 4), result_days=int(r['days']), logged_at=row['date'])
                     continue
                 current.append(row)
+                if r['is_entry'] and row['id'] in log and log[row['id']].get('date') == row['date']:
+                    # the same day computed again (a later run of the same day): keep the record's price in step with the latest data
+                    log[row['id']].update({k_: v_ for k_, v_ in row.items() if k_ in ('close', 'stop', 'stop_dist', 'zone_bottom', 'zone_top', 'target', 'p', 'breakeven')})
                 if r['is_entry'] and row['id'] not in log:
                     log[row['id']] = {k_: v_ for k_, v_ in dict(row, source='실시간', status='진행 중', result_ret=0.0, result_days=0, logged_at=run_at).items() if k_ in KEEP}
                     new_entries.append(row['id'])
@@ -230,6 +233,9 @@ def main():
         r['id'] = f"{r['market']}|{r['code']}|{r['tf']}|{r['setting']}"
         if r['state'] == '오늘 매수 신호':
             lid = f"{r['market']}|{r['code']}|{r['tf']}|{r['setting']}|{r['entry_date']}|{r['setup']}"   # one record per buy method
+            if lid in sdlog and sdlog[lid]['status'] == '진행 중' and sdlog[lid]['entry_date'] == r['date']:
+                # the same day computed again: keep the entry price in step with the latest (final) data
+                sdlog[lid].update(entry=r['entry'], stop=r['stop'], stop_dist=r['stop_dist'], zone_bottom=r['zone_bottom'], zone_top=r['zone_top'])
             if lid not in sdlog:
                 sdlog[lid] = dict(id=lid, market=r['market'], code=r['code'], name=r['name'], tf=r['tf'], setting=r['setting'], setup=r['setup'],
                                   entry_date=r['entry_date'], entry=r['entry'], stop=r['stop'], stop_dist=r['stop_dist'], zone_bottom=r['zone_bottom'],
