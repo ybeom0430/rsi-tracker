@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script>try { const t = localStorage.getItem("rt-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RSI 지표 검증 트래커</title>
 <meta name="description" content="코스피·S&P500 종목에서 RSI 다이버전스와 트레이딩뷰 RSI 수급존 지표가 얼마나 맞는지 매일 검증합니다.">
@@ -22,14 +23,27 @@
   --font: "Pretendard Variable", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
   --serif: "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", serif;
 }
+html[data-theme="dark"] { --bg: #171b21; --panel: #1e232a; --panel2: #232930; --fg: #e8eaed; --muted: #9aa3ad; --line: #323943; --rule: #c9ced5;
+    --accent: #93b2e6; --accent-soft: #26324a;
+    --up: #f0675f; --up-soft: #3a2324; --down: #6b9df5; --down-soft: #1f2c45;
+    --warn: #e2a640; --warn-soft: #3a2f1c; --neutral-soft: #2a3038;
+    --vg: #a9c1ec; --vg-soft: #263552; --vb: #d9a066; --vb-soft: #3a2c1f;
+    --bar: #93b2e6; --dot: #e2a640; --grid: #2a3038; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #171b21; --panel: #1e232a; --panel2: #232930; --fg: #e8eaed; --muted: #9aa3ad; --line: #323943; --rule: #c9ced5;
+  html:not([data-theme="light"]) { --bg: #171b21; --panel: #1e232a; --panel2: #232930; --fg: #e8eaed; --muted: #9aa3ad; --line: #323943; --rule: #c9ced5;
     --accent: #93b2e6; --accent-soft: #26324a;
     --up: #f0675f; --up-soft: #3a2324; --down: #6b9df5; --down-soft: #1f2c45;
     --warn: #e2a640; --warn-soft: #3a2f1c; --neutral-soft: #2a3038;
     --vg: #a9c1ec; --vg-soft: #263552; --vb: #d9a066; --vb-soft: #3a2c1f;
     --bar: #93b2e6; --dot: #e2a640; --grid: #2a3038; }
 }
+html { color-scheme: light; } html[data-theme="dark"] { color-scheme: dark; }
+@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) { color-scheme: dark; } }
+.theme { display: inline-flex; margin-top: 8px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.theme button { font: inherit; font-size: 12.5px; border: 0; border-left: 1px solid var(--line); background: var(--panel); color: var(--muted); padding: 4px 10px; cursor: pointer; }
+.theme button:first-child { border-left: 0; }
+.theme button[aria-pressed="true"] { background: var(--fg); color: var(--panel); font-weight: 600; }
+
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); }
@@ -42,6 +56,8 @@ header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-cont
 header.top h1 { margin: 0; font-family: var(--serif); font-size: 32px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 header.top .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
 .status { font-size: 13px; color: var(--muted); text-align: right; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.stat-wrap { text-align: right; }
+@media (max-width: 640px) { .stat-wrap { text-align: left; } }
 .status b { color: var(--fg); font-weight: 700; }
 
 /* search */
@@ -54,6 +70,8 @@ nav.main { position: sticky; top: 0; z-index: 10; background: var(--bg); padding
 .mtabs { display: flex; gap: 2px; overflow-x: auto; }
 .mtab { font: inherit; border: 0; background: transparent; color: var(--muted); padding: 10px 18px 12px 0; margin-right: 18px; cursor: pointer;
   border-bottom: 3px solid transparent; white-space: nowrap; font-weight: 700; font-size: 16px; text-align: left; }
+.mtab .tn { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 7px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 12.5px; font-weight: 700; vertical-align: 1px; font-variant-numeric: tabular-nums; }
+.mtab[aria-selected="true"] .tn { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .mtab small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
 .mtab:hover { color: var(--fg); }
 .mtab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--rule); }
@@ -198,7 +216,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 .flow .sig { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); font-weight: 700; }
 .flow .end { display: flex; gap: 4px; flex-wrap: wrap; }
 
-/* my settings bar, ④ bar */
+/* my settings bar, ② bar */
 .mybar { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--line); background: var(--panel); border-radius: var(--radius); }
 .mybar.on { border-left-color: var(--warn); }
 .mybar .mysum { font-size: 13px; color: var(--muted); flex: 1 1 300px; }
@@ -209,7 +227,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 .mygrid legend { font-size: 13px; font-weight: 700; color: var(--fg); padding: 0 6px 0 0; }
 .mygrid label.chk { display: flex; gap: 6px; align-items: center; margin: 5px 0; font-size: 14px; }
 
-/* ④ comparison */
+/* ② comparison */
 .ptab td { vertical-align: top; }
 .ptab td .pv { display: block; white-space: nowrap; font-weight: 600; }
 .ptab td .pn { display: block; font-size: 11.5px; color: var(--muted); }
@@ -239,7 +257,8 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <h1>RSI 지표 검증 트래커</h1>
       <div class="sub">코스피·S&amp;P500 전 종목에서 두 RSI 지표가 실제로 맞는지 매일 기록하고 채점합니다.</div>
     </div>
-    <div class="status" id="status">불러오는 중…</div>
+    <div class="stat-wrap"><div class="status" id="status">불러오는 중…</div>
+      <div class="theme" role="group" aria-label="화면 밝기"><button type="button" data-theme-v="auto">자동</button><button type="button" data-theme-v="light">밝게</button><button type="button" data-theme-v="dark">어둡게</button></div></div>
   </header>
 
   <div class="gsearch">
@@ -251,15 +270,15 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 
   <nav class="main" aria-label="지표 선택">
     <div class="mtabs" role="tablist">
-      <button class="mtab" role="tab" data-main="sd">② 트레이딩뷰 RSI 수급존<small>RSI Based Automatic Supply and Demand</small></button>
-      <button class="mtab" role="tab" data-main="pro">④ 수급존 + 조건<small>②에 추세·거래량 조건을 붙인 것</small></button>
-      <button class="mtab" role="tab" data-main="dv">① 일반 RSI 다이버전스<small>트레이딩뷰 기본 RSI Divergence 설정</small></button>
-      <button class="mtab" role="tab" data-main="both">③ 두 지표 함께<small>①과 ②에 동시에 잡힌 종목</small></button>
+      <button class="mtab" role="tab" data-main="sd"><span class="tn">1</span>트레이딩뷰 RSI 수급존<small>RSI Based Automatic Supply and Demand</small></button>
+      <button class="mtab" role="tab" data-main="pro"><span class="tn">2</span>수급존 + 조건<small>1에 추세·거래량 조건을 붙인 것</small></button>
+      <button class="mtab" role="tab" data-main="dv"><span class="tn">3</span>일반 RSI 다이버전스<small>트레이딩뷰 기본 RSI Divergence 설정</small></button>
+      <button class="mtab" role="tab" data-main="both"><span class="tn">4</span>두 지표 함께<small>1과 3에 동시에 잡힌 종목</small></button>
       <button class="mtab" role="tab" data-main="guide">읽는 법<small>용어·규칙·한계</small></button>
     </div>
   </nav>
 
-  <!-- ② supply / demand -->
+  <!-- ① supply / demand -->
   <section class="main-panel" data-main="sd">
     <div class="stabs" role="tablist">
       <button class="stab" data-sub="sd-sum">요약</button>
@@ -437,7 +456,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
     </div>
   </section>
 
-  <!-- ① divergence -->
+  <!-- ③ divergence -->
   <section class="main-panel" data-main="pro">
     <div class="stabs" role="tablist">
       <button class="stab" data-sub="p-sum">요약 · 조건 비교</button>
@@ -446,7 +465,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <button class="stab" data-sub="p-log">실전 기록</button>
     </div>
     <div class="mybar on" id="pro-bar">
-      <b>④ 조건</b>
+      <b>② 조건</b>
       <label class="chk"><input type="checkbox" id="pro-vol"> 거래량 조건: 매수일 거래량이 직전 20일 평균의</label>
       <select id="pro-vt"><option value="1.5">1.5배</option><option value="2">2배</option><option value="3">3배</option></select><span class="small muted">이상</span>
       <label class="chk"><input type="checkbox" id="pro-trend"> 추세 필터: 종가가 200일 이동평균 위</label>
@@ -456,7 +475,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
     <div class="panel" id="p-sum">
       <div class="card">
         <h2>조건을 붙였을 때 vs 안 붙였을 때</h2>
-        <div class="muted">②의 6가지 매수 방식에 전문가들이 많이 쓰는 두 조건을 붙여, 같은 기간·같은 규칙(목표 +10%, 손절, 120일)으로 다시 셌습니다. 각 칸: <b>+10% 도달률 · 매매당 손익</b>(비용 차감), 아래는 <b>같은 날 다른 종목을 같은 손절폭으로 산 경우</b>와 비교한 판정입니다. RSI 7·14·21·28 합산.</div>
+        <div class="muted">①의 6가지 매수 방식에 전문가들이 많이 쓰는 두 조건을 붙여, 같은 기간·같은 규칙(목표 +10%, 손절, 120일)으로 다시 셌습니다. 각 칸: <b>+10% 도달률 · 매매당 손익</b>(비용 차감), 아래는 <b>같은 날 다른 종목을 같은 손절폭으로 산 경우</b>와 비교한 판정입니다. RSI 7·14·21·28 합산.</div>
         <ul class="muted small" style="margin:8px 0 0 18px">
           <li><b>거래량 조건</b>: 신호가 난 날 거래량이 직전 20일 평균의 1.5배 이상. 수요존 되돌림·공급존 돌파 후 되돌림은 장중에 지정가로 사는 방식이라 그날 거래량을 미리 알 수 없어서 <u>거래량 조건 없이 통과</u>시킵니다.</li>
           <li><b>추세 필터</b>: 매수일 종가가 200일 이동평균 위(되돌림 두 방식은 전날 종가 기준).</li>
@@ -464,7 +483,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
         </ul>
         <div class="controls"><div class="seg" id="p-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
           <div class="seg" id="p-per"><button data-v="all" aria-pressed="true">과거 전체</button><button data-v="recent">2025.7~ 최근</button></div></div>
-        <div class="tw"><table class="ptab"><thead><tr><th class="l">매수 방식</th><th class="l">봉</th><th>조건 없음 (②)</th><th>거래량 조건</th><th>추세 필터</th><th>추세 + 거래량</th><th>200일선 아래 (참고)</th></tr></thead><tbody id="p-rows"></tbody></table></div>
+        <div class="tw"><table class="ptab"><thead><tr><th class="l">매수 방식</th><th class="l">봉</th><th>조건 없음 (①)</th><th>거래량 조건</th><th>추세 필터</th><th>추세 + 거래량</th><th>200일선 아래 (참고)</th></tr></thead><tbody id="p-rows"></tbody></table></div>
         <div class="muted small" id="p-note" style="margin-top:6px"></div>
       </div>
       <div class="card" id="p-read"></div>
@@ -472,8 +491,8 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 
     <div class="panel" id="p-today">
       <div class="card">
-        <h2>오늘 매수 신호 (④ 조건 통과)</h2>
-        <div class="muted">②의 오늘 매수 신호 중 위 ④ 조건을 통과한 것만 보여 줍니다. 카드 아래 "추세 · 거래량"에 그 신호의 200일선 위/아래와 거래량 배수가 나옵니다.</div>
+        <h2>오늘 매수 신호 (② 조건 통과)</h2>
+        <div class="muted">①의 오늘 매수 신호 중 위 ② 조건을 통과한 것만 보여 줍니다. 카드 아래 "추세 · 거래량"에 그 신호의 200일선 위/아래와 거래량 배수가 나옵니다.</div>
         <div class="controls"><label>시장<select id="pt-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>종목<input type="search" id="pt-q" placeholder="이름 또는 코드"></label><label class="chk"><input type="checkbox" id="pt-good"> 백테스트에서 나았던 방식만</label></div>
         <div class="cards" id="pt-cards"></div>
       </div>
@@ -481,7 +500,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 
     <div class="panel" id="p-intra">
       <div class="card">
-        <h2>장중 신호 (④ 조건 통과, 잠정)</h2>
+        <h2>장중 신호 (② 조건 통과, 잠정)</h2>
         <div class="muted">장중 신호는 그날 거래량이 아직 다 쌓이지 않아 거래량 배수가 실제보다 작게 나옵니다. 그래서 장중에는 거래량 조건을 통과하지 못한 신호도 장 마감 때 통과할 수 있습니다. <span id="pi-when"></span></div>
         <div class="controls"><label class="chk"><input type="checkbox" id="pi-good"> 백테스트에서 나았던 방식만</label><label class="chk"><input type="checkbox" id="pi-gone"> 사라진 신호도 보기</label></div>
         <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">매수 방식 · 봉</th><th>처음 잡힌 시각</th><th>매수 기준가</th><th>마지막 확인가</th><th>손절가 (폭)</th><th>과거 +10% 도달</th><th class="l">상태</th></tr></thead><tbody id="pi-rows"></tbody></table></div>
@@ -490,7 +509,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 
     <div class="panel" id="p-log">
       <div class="card">
-        <h2>실전 기록 (④ 조건 통과)</h2>
+        <h2>실전 기록 (② 조건 통과)</h2>
         <div class="muted">모든 신호는 매수일의 200일선 위/아래와 거래량 배수를 함께 저장합니다. 그래서 위 조건을 바꾸면 <u>지난 기록까지 그 조건으로</u> 다시 걸러 성적을 볼 수 있습니다. <span id="pl-sum"></span></div>
         <div class="controls"><label>시장<select id="pl-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label><label>결과<select id="pl-st"><option value="">전체</option><option>진행 중</option><option>+10% 도달</option><option>손절</option><option>120일 정리</option></select></label><label>종목<input type="search" id="pl-q" placeholder="이름 또는 코드"></label><label>기록 종류<select id="pl-src"><option value="close">종가 확정 신호</option><option value="intra">장중 첫 신호 (코스피)</option></select></label></div>
         <div class="kpis" id="pl-kpis"></div>
@@ -551,12 +570,12 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
     </div>
   </section>
 
-  <!-- ③ both -->
+  <!-- ④ both -->
   <section class="main-panel" data-main="both">
     <div class="stabs"></div>
     <div class="panel on" id="both-p">
       <div class="card">
-        <h2>①과 ②에 동시에 잡힌 종목</h2>
+        <h2>①과 ③에 동시에 잡힌 종목</h2>
         <div class="muted">일반 다이버전스 구간과 RSI 수급존이 같은 종목을 동시에 잡은 경우입니다. 두 지표가 겹친다고 성과가 더 좋은지는 아직 검증하지 않았습니다.</div>
         <div class="controls">
           <label>시장<select id="o-mk"><option value="">전체</option><option>코스피</option><option>미국 S&amp;P500</option></select></label>
@@ -564,7 +583,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
           <label>종목<input type="search" id="o-q" placeholder="이름 또는 코드"></label>
         </div>
         <div class="muted small" id="o-count"></div>
-        <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">시장</th><th>현재가</th><th class="l">① 다이버전스</th><th>① +10% 확률</th><th class="l">② 수급존 상태</th><th class="l">② 매수 방식 · 봉</th><th>② 존</th><th class="l">② 판정</th></tr></thead><tbody id="o-rows"></tbody></table></div>
+        <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">시장</th><th>현재가</th><th class="l">③ 다이버전스</th><th>③ +10% 확률</th><th class="l">① 수급존 상태</th><th class="l">① 매수 방식 · 봉</th><th>① 존</th><th class="l">① 판정</th></tr></thead><tbody id="o-rows"></tbody></table></div>
       </div>
     </div>
   </section>
@@ -575,7 +594,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
     <div class="panel on">
       <div class="card guide">
         <h2>읽는 법</h2>
-        <h3>② 트레이딩뷰 RSI 수급존</h3>
+        <h3>① 트레이딩뷰 RSI 수급존</h3>
         <p class="muted">트레이딩뷰 공개 스크립트 "RSI Based Automatic Supply and Demand"(RSI S/D, Lij_MC v4) 코드와 같은 규칙입니다. RSI가 70 위 또는 30 아래에 연달아 머문 봉 수를 세다가, 3봉째부터는 <b>매 봉마다 박스를 그 봉의 저가~고가로 옮깁니다</b>. 그래서 박스는 연속 구간의 마지막 봉이 되고, 그 봉의 RSI가 30 아래면 <b>수요존</b>, 70 위면 <b>공급존</b>입니다. 박스는 다음 박스가 생길 때까지 이어집니다(차트의 파란 박스). 스크립트 기본 설정은 <b>RSI 14 박스만 화면에 표시</b>하고 7·21·28은 꺼져 있습니다. 여기서는 네 가지를 모두 계산하고 RSI 설정 필터로 나눠 볼 수 있게 했습니다. 일봉·주봉·월봉 모두 계산하며, 아직 끝나지 않은 주봉·월봉은 쓰지 않습니다.</p>
         <div class="methods" data-methods></div>
       </div>
@@ -601,15 +620,15 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 </div>
       <div class="card guide">
         <p class="muted">존 하단 -2% 아래로 마감하면 그 존은 깨진 것으로 보고 목록에서 뺍니다. 트레이딩뷰 화면에는 깨진 존도 계속 그려질 수 있습니다.</p>
-        <h3>① 일반 RSI 다이버전스</h3>
+        <h3>③ 일반 RSI 다이버전스</h3>
         <p class="muted">RSI(14) 상승 다이버전스(가격 저점은 낮아지고 RSI 저점은 높아짐)를 트레이딩뷰 기본 지표와 같은 방식(피벗 좌우 5봉, 직전 저점과 비교)으로 찾습니다. 구간 = 두 저점 중 낮은 값 ~ 두 저점 사이 최고가. 주가가 상단 위로 올라갔다가 다시 상단 아래로 들어오면 "구간 진입"입니다. 손절은 하단 -2% 아래 마감.</p>
         <h3>채점 규칙과 용어</h3>
         <dl>
           <dt>+10% 도달</dt><dd>매수 후 120거래일 안에 장중 고가가 매수가 +10%에 닿으면 성공. 그 전에 종가가 손절가 아래로 끝나면 손절(같은 날이면 손절로 봄). 둘 다 없으면 120일째 종가로 정리.</dd>
           <dt>본전 승률</dt><dd>그 손절폭과 +10% 목표에서 손익이 0이 되는 승률. +10% 도달률이 이보다 높아야 남습니다. 손절폭이 좁으면 본전 승률이 낮아집니다.</dd>
           <dt>같은 날 통제 대비</dt><dd>같은 날 다른 종목 3개를 같은 손절폭으로 샀을 때와 비교. 이걸 이겨야 "그날 시장이 좋아서"가 아니라 지표 덕분이라고 볼 수 있습니다. 월 단위로 묶어 다시 뽑기(부트스트랩)해서 95% 범위가 0보다 확실히 크면 "나음".</dd>
-          <dt>예측(②)</dt><dd>같은 시장·매수 방식·봉·RSI 설정의 과거 +10% 도달률. 별도 모델은 없습니다.</dd>
-          <dt>예측(①)</dt><dd>구간 위치, 손절폭, RSI, 시장 추세 등으로 만든 로지스틱 회귀 모델 값.</dd>
+          <dt>예측(①)</dt><dd>같은 시장·매수 방식·봉·RSI 설정의 과거 +10% 도달률. 별도 모델은 없습니다.</dd>
+          <dt>예측(③)</dt><dd>구간 위치, 손절폭, RSI, 시장 추세 등으로 만든 로지스틱 회귀 모델 값.</dd>
           <dt>비용</dt><dd>백테스트는 코스피 0.30%, 미국 0.10%를 매매마다 뺐습니다. 실전 기록 손익은 비용을 빼지 않았습니다.</dd>
         </dl>
         <h3>데이터와 갱신</h3>
@@ -718,7 +737,7 @@ function mergeBuckets(rows) {
 }
 const totals = (rows) => { const n = rows.reduce((s, d) => s + d.n, 0); return n ? { n, pred: rows.reduce((s, d) => s + d.pred * d.n, 0) / n, actual: rows.reduce((s, d) => s + d.actual * d.n, 0) / n, ret: rows.reduce((s, d) => s + d.ret * d.n, 0) / n } : null; };
 
-// ---------- ② helpers ----------
+// ---------- ① helpers ----------
 const ST_ORDER = ['오늘 매수 신호', '매수 후 진행 중', '되돌림 대기', '돌파 대기'];
 const sdScore = (d) => ST_ORDER.indexOf(d.state) * 1000 - (d.bt_verdict_all === GOOD ? 100 : 0) - (isNaN(num(d.bt_hit)) ? 0 : num(d.bt_hit) * 10);
 function sdGroup(rows) {
@@ -737,7 +756,7 @@ const sdCur = () => (D.sdCur || []);
 const dvCur = () => (D.current || []).filter((d) => d.spec === '표준');
 const dvLog = () => (D.log || []).filter((d) => d.spec === '표준');
 
-// ---------- ② renders ----------
+// ---------- ① renders ----------
 function renderSdSummary() {
   const bt = D.sdBt || [];
   // verdict banner
@@ -870,7 +889,7 @@ function renderSdLog(px = 'l', ok = myOk) {
   const rows = L.filter((d) => (!mk || d.market === mk) && (!st || d.status === st) && matchQ(d, q)).sort((a, b) => (a.entry_date < b.entry_date ? 1 : a.entry_date > b.entry_date ? -1 : 0) || ((a.first_seen || '') < (b.first_seen || '') ? 1 : -1));
   const c = rows.filter((d) => d.status !== '진행 중'), hit = c.filter((d) => d.status === '+10% 도달');
   const avg = (a, f) => (a.length ? a.reduce((s, d) => s + num(f(d)), 0) / a.length : NaN);
-  $(px + '-sum').textContent = `${intra ? '장중 첫 신호' : '종가 확정 신호'} · ${px === 'l' ? (MY.on ? '내 설정 적용 중 · ' : '') : '④ 조건 적용 · '}전체 기록 ${src.length}건 중 ${rows.length}건 표시`;
+  $(px + '-sum').textContent = `${intra ? '장중 첫 신호' : '종가 확정 신호'} · ${px === 'l' ? (MY.on ? '내 설정 적용 중 · ' : '') : '② 조건 적용 · '}전체 기록 ${src.length}건 중 ${rows.length}건 표시`;
   const kp = $(px + '-kpis'); kp.replaceChildren();
   const k = (l, v, sub, cls) => { const b = el('div', 'kpi'); b.append(el('div', 'l', l), el('div', 'v ' + (cls || ''), v), el('div', 's', sub)); kp.appendChild(b); };
   k('기록', `${rows.length}건`, `결과 확정 ${c.length} · 진행 중 ${rows.length - c.length}`);
@@ -889,7 +908,7 @@ function renderSdLog(px = 'l', ok = myOk) {
     tb.appendChild(tr);
   });
 }
-// ---------- ① renders ----------
+// ---------- ③ renders ----------
 function renderDvSummary() {
   const cur = dvCur(), st = new Set(cur.map((d) => d.market + d.code)), nw = new Set(cur.filter((d) => d.new_today === true).map((d) => d.market + d.code));
   $('k-dv-stocks').textContent = st.size.toLocaleString(); $('k-dv-stocks-s').textContent = `구간 ${cur.length.toLocaleString()}개 (봉별로 따로 셈)`;
@@ -943,7 +962,7 @@ function renderDvLog() {
     tb.appendChild(tr);
   });
 }
-// ---------- ③ ----------
+// ---------- ④ ----------
 function renderBoth() {
   const mk = val('o-mk'), st = val('o-st'), q = val('o-q').trim().toLowerCase();
   const sd = new Map(sdGroup(sdCur().filter((d) => (!mk || d.market === mk) && (!st || d.state === st))).map((d) => [d.market + '|' + d.code, d]));
@@ -1036,7 +1055,7 @@ function renderMethods() {
 
 // ---------- render ----------
 
-// ---------- ② per-stock case chart ----------
+// ---------- ① per-stock case chart ----------
 const SU_NAME = { NOW: '과매도 확정 즉시', RETEST: '수요존 되돌림', FLIP: '공급존 돌파 후 되돌림', BREAK: '상단 돌파', ENTER: '존 진입 (알림)', SPRING: '스프링 (이탈 후 회복)' };
 const SU_MARK = { NOW: '즉', RETEST: '되', FLIP: '공', BREAK: '돌', ENTER: '진', SPRING: '스' };
 const TFK = { D: '일봉', W: '주봉', M: '월봉' };
@@ -1212,20 +1231,20 @@ function renderStockView() {
     setMain('sd'); setSub('sd', 'sd-chart'); $('sd-chart').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
   const b2 = el('button', '', '닫기'); b2.addEventListener('click', () => { $('g-q').value = ''; openStock(null); });
   btns.append(b1, b2); head.append(left, btns); box.appendChild(head);
-  // ② now
-  box.appendChild(el('h3', '', `② 트레이딩뷰 RSI 수급존 — 지금 박스 ${sd.length}개`));
+  // ① now
+  box.appendChild(el('h3', '', `① 트레이딩뷰 RSI 수급존 — 지금 박스 ${sd.length}개`));
   if (sd.length) box.appendChild(svTable([['상태', 'l'], ['매수 방식 · 봉 · 설정', 'l'], ['존 (하단 ~ 상단)'], ['상단까지'], ['손절가 (폭)'], ['매수가 · 손익'], ['과거 +10% 도달'], ['판정', 'l']],
     sd.map((d) => [[statePill(d.state), 'l'], [`${d.setup} · ${d.tf} · ${d.setting}`, 'l'], [`${price(d.zone_bottom, mk)} ~ ${price(d.zone_top, mk)}`], [sgn(d.to_top)],
       [`${price(d.stop, mk)} (${fmtPc(d.stop_dist)})`], [d.entry ? `${price(d.entry, mk)}${isNaN(num(d.ret_now)) ? '' : ' · ' + sgn(d.ret_now)}` : '–', isNaN(num(d.ret_now)) ? '' : num(d.ret_now) >= 0 ? 'ok' : 'bad'],
       [isNaN(num(d.bt_hit)) ? '–' : fmtP(d.bt_hit)], [verdictPill(d.bt_verdict_all), 'l']])));
   else box.appendChild(el('div', 'muted', '지금 살아 있는 수급존이 없습니다(박스가 없거나, 손절선 아래로 내려갔거나, 오래돼서 빠짐).'));
-  box.appendChild(el('h3', '', `② 실전 기록 ${sl.length}건`));
+  box.appendChild(el('h3', '', `① 실전 기록 ${sl.length}건`));
   if (sl.length) box.appendChild(svTable([['매수일', 'l'], ['매수 방식 · 봉 · 설정', 'l'], ['매수가'], ['손절가'], ['예측(과거)'], ['결과', 'l'], ['손익'], ['경과일']],
     sl.map((d) => [[d.entry_date, 'l'], [`${d.setup} · ${d.tf} · ${d.setting}`, 'l'], [price(d.entry, mk)], [price(d.stop, mk)], [fmtP(d.bt_hit)], [statePill(d.status), 'l'],
       [sgn(d.result_ret), num(d.result_ret) >= 0 ? 'ok' : 'bad'], [String(d.result_days)]])));
   else box.appendChild(el('div', 'muted', '아직 이 종목에서 기록된 매수 신호가 없습니다.'));
-  // ①
-  box.appendChild(el('h3', '', `① 일반 RSI 다이버전스 — 지금 구간 ${dv.length}개 · 실전 기록 ${dl.length}건`));
+  // ③
+  box.appendChild(el('h3', '', `③ 일반 RSI 다이버전스 — 지금 구간 ${dv.length}개 · 실전 기록 ${dl.length}건`));
   if (dv.length) box.appendChild(svTable([['봉', 'l'], ['구간 진입일'], ['구간 (하단 ~ 상단)'], ['손절가 (폭)'], ['+10% 확률'], ['본전 확률']],
     dv.map((d) => [[d.tf + (d.new_today === true ? ' · 오늘 진입' : ''), 'l'], [`${d.entry_date} (${d.days_in}일)`], [`${price(d.zone_bottom, mk)} ~ ${price(d.zone_top, mk)}`],
       [`${price(d.stop, mk)} (${sgn(num(d.stop_dist) * 100)})`], [fmtP(d.p)], [fmtP(d.breakeven)]])));
@@ -1239,7 +1258,7 @@ $('g-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { const s =
 $('g-q').addEventListener('focus', () => { Promise.all([caseIndex('kr'), caseIndex('us')]).then(fillSearchList); }, { once: true });
 
 
-// ---------- my settings (② filter, kept in this browser) ----------
+// ---------- my settings (① filter, kept in this browser) ----------
 const MY_SUS = ['상단 돌파', '존 진입 (알림)', '수요존 되돌림', '공급존 돌파 후 되돌림', '과매도 확정 즉시', '스프링 (이탈 후 회복)'];
 const MY_DEF = { on: false, mk: ['코스피', '미국 S&P500'], su: MY_SUS.slice(), tf: ['일봉', '주봉', '월봉'], set: ['RSI 7·3봉', 'RSI 14·3봉', 'RSI 21·3봉', 'RSI 28·3봉'], good: false };
 let MY = Object.assign({}, MY_DEF, (() => { try { return JSON.parse(store.get('rt-my', '{}')); } catch (e) { return {}; } })());
@@ -1298,7 +1317,7 @@ function clampVerdicts() {
 }
 
 
-// ---------- ④ 수급존 + 조건 ----------
+// ---------- ② 수급존 + 조건 ----------
 const LIMIT_SU = ['수요존 되돌림', '공급존 돌파 후 되돌림'];
 let PRO = Object.assign({ vol: true, vt: 1.5, trend: false }, (() => { try { return JSON.parse(store.get('rt-pro', '{}')); } catch (e) { return {}; } })());
 function proOk(d) {
@@ -1313,7 +1332,7 @@ function proTag(d) {
 }
 function proPaint() {
   $('pro-vol').checked = PRO.vol; $('pro-trend').checked = PRO.trend; $('pro-vt').value = String(PRO.vt);
-  $('pro-sum').textContent = !PRO.vol && !PRO.trend ? '조건이 모두 꺼져 있어 ②와 같은 신호입니다.' : '지금 적용: ' + [PRO.vol ? `거래량 ${PRO.vt}배 이상` : '', PRO.trend ? '200일선 위' : ''].filter(Boolean).join(' + ');
+  $('pro-sum').textContent = !PRO.vol && !PRO.trend ? '조건이 모두 꺼져 있어 ①과 같은 신호입니다.' : '지금 적용: ' + [PRO.vol ? `거래량 ${PRO.vt}배 이상` : '', PRO.trend ? '200일선 위' : ''].filter(Boolean).join(' + ');
 }
 ['pro-vol', 'pro-trend', 'pro-vt'].forEach((id) => $(id).addEventListener('change', (e) => {
   e.stopPropagation(); PRO = { vol: $('pro-vol').checked, trend: $('pro-trend').checked, vt: +$('pro-vt').value };
@@ -1349,11 +1368,24 @@ function renderProSum() {
   const ul = el('ul'); ul.style.margin = '6px 0 0 18px';
   [`${mk}에서 거래량 조건은 거래량을 볼 수 있는 4가지 방식 × 3개 봉 중 ${better}개 조합에서 매매당 손익을 올렸고 ${worse}개에서 내렸습니다(과거 전체 기준). 대신 +10% 도달률은 거의 모든 조합에서 3~6%p 올라갑니다.`,
    '추세 필터(200일선 위)는 결과가 섞여 있습니다. 월봉 돌파·되돌림처럼 좋아지는 곳도 있지만, 수요존 되돌림 일봉·주봉처럼 오히려 나빠지는 곳도 있습니다. 수요존은 RSI 과매도에서 생기는 박스라 대부분 200일선 아래에서 나오기 때문입니다(그래서 추세 필터를 켜면 신호가 크게 줄어듭니다).',
-   '그래서 ④의 기본값은 "거래량 조건만 켜기"입니다. 위 체크로 추세 필터도 켜 보고, 오늘 매수 신호·실전 기록이 어떻게 바뀌는지 비교해 보세요.',
+   '그래서 ②의 기본값은 "거래량 조건만 켜기"입니다. 위 체크로 추세 필터도 켜 보고, 오늘 매수 신호·실전 기록이 어떻게 바뀌는지 비교해 보세요.',
    '최근(2025.7~) 버튼을 누르면 같은 표를 최근 거래만으로 봅니다. 최근에도 조건이 도움이 되는지가 가장 중요합니다.']
     .forEach((t) => ul.appendChild(el('li', '', t)));
   rd.appendChild(ul);
 }
+
+
+// ---------- light / dark ----------
+(function themeInit() {
+  const cur = () => { try { return localStorage.getItem('rt-theme') || 'auto'; } catch (e) { return 'auto'; } };
+  const paint = () => document.querySelectorAll('[data-theme-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeV === cur())));
+  document.querySelectorAll('[data-theme-v]').forEach((b) => b.addEventListener('click', () => {
+    const v = b.dataset.themeV; try { localStorage.setItem('rt-theme', v); } catch (e) {}
+    if (v === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = v;
+    paint();
+  }));
+  paint();
+})();
 
 function renderAll() {
   if (!D._ready) return;
