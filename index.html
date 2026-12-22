@@ -287,6 +287,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
       <button class="stab" data-sub="sd-intra">장중 신호 <span class="cnt" id="cnt-sd-intra">0</span></button>
       <button class="stab" data-sub="sd-log">실전 기록</button>
       <button class="stab" data-sub="sd-chart">종목 차트로 보기</button>
+      <button class="stab" data-sub="sd-peak">매도 타이밍 분석</button>
     </div>
 
     <div class="mybar" id="mybar">
@@ -431,6 +432,23 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
         <div class="kpis" id="l-kpis"></div>
         <div class="tw"><table><thead><tr><th class="l">종목</th><th class="l">시장</th><th class="l">매수 방식 · 봉 · 설정</th><th>매수일</th><th>매수가</th><th>손절가</th><th>예측(과거)</th><th class="l">결과</th><th>손익</th><th>경과일</th><th class="l" id="l-extra">비고</th></tr></thead><tbody id="l-rows"></tbody></table></div>
       </div>
+    </div>
+
+
+    <div class="panel" id="sd-peak">
+      <div class="card">
+        <h2>과거 매매는 언제 팔았으면 가장 많이 벌었나</h2>
+        <div class="muted">과거 매매 전부(코스피 47만, 미국 70만 건)를 다시 훑어, 매수 후 120거래일 안에서 <b>손절선은 지킨다고 할 때 가장 비싸게 팔 수 있었던 날</b>(그 기간 최고가)을 찾았습니다. 결과를 다 알고 나서 본 "가장 좋았던 순간"이라 그대로 따라 할 수는 없고, 어떤 매도 규칙을 시험할지 정하는 근거로 씁니다.</div>
+        <div class="controls"><div class="seg" id="pk-mk"><button data-v="코스피" aria-pressed="true">코스피</button><button data-v="미국 S&amp;P500">미국 S&amp;P500</button></div>
+          <div class="seg" id="pk-tf"><button data-v="일봉" aria-pressed="true">일봉</button><button data-v="주봉">주봉</button><button data-v="월봉">월봉</button></div></div>
+        <div class="tw"><table><thead><tr><th class="l">매수 방식</th><th>과거 매매</th><th>+10%에 닿은 비율</th><th>닿은 매매의 최고점<br><span class="small">중앙값 (가운데 절반)</span></th><th>최고점까지<br><span class="small">중앙값</span></th><th>20일 안</th><th>21~60일</th><th>61~120일</th><th>최고점 RSI(14)</th><th>그날 RSI 70↑</th><th>120일 보유 평균</th></tr></thead><tbody id="pk-rows"></tbody></table></div>
+        <div class="muted small" style="margin-top:6px">"최고점" 이하 칸은 +10%에 한 번이라도 닿은 매매만으로 셉니다. 120일 보유 평균은 손절선에 걸리면 그날 판 것으로 계산한 모든 매매의 평균(비용 차감 전)입니다.</div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h2>최고점이 온 시기</h2><div class="muted">+10%에 닿은 매매가 매수 후 며칠째에 최고점을 찍었는지. 마지막 칸(111~120일)이 높은 건 120일에서 계산을 끊어서, 그 뒤에도 오르던 매매가 모두 여기에 모이기 때문입니다. <label style="display:inline-flex;gap:6px;align-items:center">매수 방식 <select id="pk-su"></select></label></div><div class="chart" id="pk-days"></div></div>
+        <div class="card"><h2>최고점 크기</h2><div class="muted">같은 매매들의 최고 수익률 분포(매수가 대비 %).</div><div class="chart" id="pk-gain"></div></div>
+      </div>
+      <div class="card" id="pk-read"></div>
     </div>
 
     <div class="panel" id="sd-chart">
@@ -650,7 +668,7 @@ details.mexp { margin: 4px 0 12px; } details.mexp > summary { cursor: pointer; c
 'use strict';
 // ---------- data ----------
 const FILES = { summary: 'summary.json', current: 'current.json', log: 'log.json', calBt: 'calibration_bt.json', calLive: 'calibration_live.json',
-  sdCur: 'sd_current.json', sdLog: 'sd_log.json', sdILog: 'sd_ilog.json', sdIntra: 'sd_intraday.json', sdBt: 'sd_bt.json', proBt: 'pro_bt.json', sdCal: 'sd_calib_bt.json' };
+  sdCur: 'sd_current.json', sdLog: 'sd_log.json', sdILog: 'sd_ilog.json', sdIntra: 'sd_intraday.json', sdBt: 'sd_bt.json', proBt: 'pro_bt.json', peakBt: 'peak_bt.json', sdCal: 'sd_calib_bt.json' };
 const D = {};
 const num = (v) => (v === null || v === undefined || v === '' ? NaN : +v);
 const fmtP = (v, d = 1) => (isNaN(num(v)) ? '–' : (num(v) * 100).toFixed(d) + '%');           // fraction -> %
@@ -1387,6 +1405,46 @@ function renderProSum() {
   paint();
 })();
 
+
+// ---------- ① 매도 타이밍 분석 (hindsight peaks) ----------
+function pkBars(box, labels, vals, unit) {
+  box.replaceChildren(); const tot = vals.reduce((a, b) => a + b, 0) || 1;
+  const W = Math.max(320, box.clientWidth || 560), H = 230, m = { t: 14, r: 8, b: 42, l: 36 }, bw = (W - m.l - m.r) / vals.length;
+  const mx = Math.max(...vals.map((v) => v / tot)) || 1, ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img');
+  const add = (t, at, txt) => { const e = document.createElementNS(ns, t); Object.entries(at).forEach(([k, v]) => e.setAttribute(k, v)); if (txt !== undefined) e.textContent = txt; svg.appendChild(e); return e; };
+  [0, .5, 1].forEach((f) => { const y = m.t + (1 - f) * (H - m.t - m.b); add('line', { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: 'var(--grid)' }); add('text', { x: m.l - 6, y: y + 4, 'text-anchor': 'end' }, Math.round(mx * f * 100) + '%'); });
+  vals.forEach((v, i) => { const p = v / tot, h = p / mx * (H - m.t - m.b), x = m.l + i * bw + 3, y = H - m.b - h;
+    const r = add('rect', { x, y, width: Math.max(2, bw - 6), height: h, fill: 'var(--bar)', rx: 1 }); r.appendChild(document.createElementNS(ns, 'title')).textContent = `${labels[i]}${unit}: ${(p * 100).toFixed(1)}% (${v.toLocaleString()}건)`;
+    add('text', { x: x + (bw - 6) / 2, y: H - m.b + 14, 'text-anchor': 'middle', style: 'font-size:10.5px' }, labels[i]); });
+  add('text', { x: (W + m.l) / 2, y: H - 6, 'text-anchor': 'middle' }, unit === '일' ? '매수 후 거래일' : '최고 수익률 (%)');
+  box.appendChild(svg);
+}
+function renderPeak() {
+  const P = D.peakBt || [], meta = D._peakMeta || {}, mk = segVal('pk-mk') || '코스피', tf = segVal('pk-tf') || '일봉';
+  const SU = ['상단 돌파', '존 진입 (알림)', '수요존 되돌림', '공급존 돌파 후 되돌림', '과매도 확정 즉시', '스프링 (이탈 후 회복)'];
+  const rows = SU.map((su) => P.find((r) => r.market === mk && r.tf === tf && r.setup === su)).filter(Boolean);
+  const tb = $('pk-rows'); tb.replaceChildren();
+  if (!rows.length) { emptyRow(tb, 11, '분석 자료를 불러오지 못했습니다.'); return; }
+  rows.forEach((r) => { const tr = el('tr'); td(tr, r.setup, 'l nm'); td(tr, r.n.toLocaleString()); td(tr, fmtP(r.reach10));
+    td(tr, `+${r.peak_med_win}% (${r.peak_p25}~${r.peak_p75})`); td(tr, `${r.day_med}거래일`); td(tr, fmtP(r.d20)); td(tr, fmtP(r.d60)); td(tr, fmtP(r.d120));
+    td(tr, String(r.rsi_med)); td(tr, fmtP(r.rsi70)); td(tr, sgn(r.hold_avg, 1), r.hold_avg >= 0 ? 'ok' : 'bad'); tb.appendChild(tr); });
+  const sel = $('pk-su'); if (!sel.options.length) { SU.forEach((su) => { const o = el('option', '', su); o.value = su; sel.appendChild(o); }); }
+  const cur = rows.find((r) => r.setup === sel.value) || rows[0];
+  pkBars($('pk-days'), (meta.day_bins || []).map((b) => b), cur.day_hist, '일');
+  pkBars($('pk-gain'), (meta.gain_bins || []).map((b) => b), cur.gain_hist, '%');
+  const avgWin = rows.reduce((a, r) => a + r.peak_med_win, 0) / rows.length, avgHold = rows.reduce((a, r) => a + r.hold_avg, 0) / rows.length;
+  const rd = $('pk-read'); rd.replaceChildren(el('h2', '', '이 표에서 읽을 것'));
+  const ul = el('ul'); ul.style.margin = '6px 0 0 18px';
+  [`+10%에서 파는 건 너무 이릅니다. ${mk} ${tf}에서 한 번 +10%에 닿은 매매의 최고점은 중간값이 평균 약 +${avgWin.toFixed(0)}%였습니다. 지금 기준(+10% 도달 시 매도)은 오른 종목의 상승분 대부분을 놓칩니다.`,
+   `그렇다고 그냥 들고 있으면 대부분 다시 내줍니다. 120일 보유 평균은 약 ${sgn(avgHold, 1)}에 그쳤습니다. 핵심은 "얼마나 오래"보다 "꺾이는 걸 언제 알아채느냐"입니다.`,
+   '최고점 날 RSI(14)는 대략 65~72였고, +10%에 닿은 매매의 절반 안팎은 그날 RSI가 70 이상이었습니다. "RSI가 70을 넘었다가 꺾이면 판다"가 최고점 근처를 잡을 단서입니다.',
+   '미국은 최고점이 코스피보다 늦게(대개 두세 달 뒤) 옵니다. 추세가 더 오래 이어지는 시장이라, 매도 규칙도 시장마다 달라야 할 수 있습니다.',
+   '다음 단계: 따라가는 손절(최고가에서 -8~10%), RSI 70 꺾임, 공급존이 생기면 매도, +10%에서 절반 매도 같은 실제로 따라 할 수 있는 규칙을 같은 데이터로 비교합니다.']
+    .forEach((t) => ul.appendChild(el('li', '', t)));
+  rd.appendChild(ul);
+}
+
 function renderAll() {
   if (!D._ready) return;
   renderMethods(); fillSearchList(); if (SV.key) renderStockView();
@@ -1398,12 +1456,12 @@ function renderAll() {
   $('cnt-p-intra').textContent = new Set((D.sdIntra || []).filter((d) => d.date === kstToday() && d.state !== '사라짐' && proOk(d)).map((d) => d.code)).size;
   $('cnt-sd-intra').textContent = new Set((D.sdIntra || []).filter((d) => d.date === kstToday() && d.state !== '사라짐' && myOk(d)).map((d) => d.code)).size;
   $('cnt-dv-today').textContent = new Set(dvCur().filter((d) => d.new_today === true).map((d) => d.market + d.code)).size;
-  const R = { 'p-sum': renderProSum, 'p-today': () => renderSdToday('pt', proOk), 'p-intra': () => renderSdIntra('pi', proOk), 'p-log': () => renderSdLog('pl', proOk), 'sd-sum': renderSdSummary, 'sd-now': renderSdNow, 'sd-today': renderSdToday, 'sd-intra': renderSdIntra, 'sd-log': renderSdLog, 'sd-chart': renderCase,
+  const R = { 'p-sum': renderProSum, 'p-today': () => renderSdToday('pt', proOk), 'p-intra': () => renderSdIntra('pi', proOk), 'p-log': () => renderSdLog('pl', proOk), 'sd-sum': renderSdSummary, 'sd-now': renderSdNow, 'sd-today': renderSdToday, 'sd-intra': renderSdIntra, 'sd-log': renderSdLog, 'sd-chart': renderCase, 'sd-peak': renderPeak,
     'dv-sum': renderDvSummary, 'dv-now': renderDvNow, 'dv-today': renderDvToday, 'dv-log': renderDvLog, 'both-p': renderBoth };
   Object.entries(R).forEach(([id, fn]) => { if (on(id)) { try { fn(); } catch (e) { console.error(id, e); } } });
 }
 Promise.all(Object.entries(FILES).map(([k, f]) => fetch('data/' + f, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  .then((j) => { D[k] = j ? (Array.isArray(j) ? j : j.rows || []) : null; }))).then(() => {
+  .then((j) => { D[k] = j ? (Array.isArray(j) ? j : j.rows || []) : null; if (k === 'peakBt' && j) D._peakMeta = j; }))).then(() => {
   D._ready = true;
   const s = (D.summary || [])[0];
   $('status').innerHTML = '';
