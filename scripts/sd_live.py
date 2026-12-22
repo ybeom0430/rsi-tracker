@@ -157,6 +157,7 @@ def update_log(log, px_by_market):
         d = df.index; t = d.searchsorted(pd.Timestamp(e['entry_date']))
         if t >= len(d) or d[t] != pd.Timestamp(e['entry_date']): continue
         start = t + 1 if e['setup'] in (SU_KO['NOW'], SU_KO['BREAK'], SU_KO['ENTER'], SU_KO['SPRING']) else t   # NOW and BREAK buy at the close, so exits start the next day
+        if e.get('source') == '장중': start = t   # bought during the day: that day's close already counts
         if start >= len(d): continue
         how, ret, days = outcome(df.High.values, df.Close.values, start, e['entry'], e['stop'])
         e['status'] = HOW[how]; e['result_ret'] = round(ret * 100, 2); e['result_days'] = int(days)

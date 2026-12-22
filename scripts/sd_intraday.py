@@ -1,4 +1,4 @@
-"""Intraday scan of RSI supply/demand zones for KOSPI (provisional signals; nothing here goes into the validation log).
+"""Intraday scan of RSI supply/demand zones for KOSPI (provisional signals; the first sighting of each one also goes into its own intraday record, sd_ilog.json).
   python sd_intraday.py --out OUT [--prev PREV_INTRADAY.json] [--stats sd_stats.json]
 Takes the KOSPI daily bars from Naver including today's bar still in progress, runs the same zone rules as the daily
 tracker (sd_live.scan_stock) and keeps the stocks whose state is a buy signal today:
@@ -33,7 +33,7 @@ def naver(code, tries=3):
     return None
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True); ap.add_argument('--prev'); ap.add_argument('--stats')
+    ap = argparse.ArgumentParser(); ap.add_argument('--out', required=True); ap.add_argument('--prev'); ap.add_argument('--stats'); ap.add_argument('--ilog')
     a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
     here = os.path.dirname(os.path.abspath(__file__))
     kst = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
@@ -71,12 +71,26 @@ def main():
             r['first_seen'] = old['first_seen'] if old else now
             r['first_price'] = old['first_price'] if old else r['close']
             rows.append(r)
+    # intraday record: the first time each signal shows up today, at the price of that moment (limit-order setups: their buy level)
+    ilog = {}
+    if a.ilog and os.path.exists(a.ilog): ilog = {r['id']: r for r in json.load(open(a.ilog))['rows']}
+    LIMIT = (sd_live.SU_KO['RETEST'], sd_live.SU_KO['FLIP'])
+    for r in rows:
+        lid = f"코스피|{r['code']}|{r['tf']}|{r['setting']}|{today}|{r['setup']}|장중"
+        if lid in ilog: continue
+        ent = float(r['entry']) if r['setup'] in LIMIT and r.get('entry') else float(r['first_price'])
+        ilog[lid] = dict(id=lid, market='코스피', code=r['code'], name=r['name'], tf=r['tf'], setting=r['setting'], setup=r['setup'],
+                         entry_date=today, first_seen=r['first_seen'], entry=round(ent, 2), stop=r['stop'], stop_dist=round((r['stop'] / ent - 1) * 100, 2),
+                         zone_bottom=r['zone_bottom'], zone_top=r['zone_top'], bt_hit=r.get('bt_hit'), bt_verdict=r.get('bt_verdict_all'),
+                         source='장중', confirmed=None, status='진행 중', result_ret=0.0, result_days=0, logged_at=f'{today} {now} KST')
+    if a.ilog:
+        json.dump(dict(rows=list(ilog.values())), open(f'{a.out}/sd_ilog.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     gone = [dict(v, state='사라짐', last_seen=v.get('last_seen', v['first_seen'])) for k, v in prev.items()
             if k not in {r['id'] for r in rows} and v.get('state') != '사라짐']
     gone += [v for k, v in prev.items() if v.get('state') == '사라짐' and k not in {r['id'] for r in rows}]
     for r in rows: r['last_seen'] = now
     out = {'date': today, 'scanned_at': now, 'stocks_scanned': len(fresh), 'rows': rows + gone,
-           'meta': [{'label': '기준', 'value': f'{today} {now} KST 장중 시세 기준 잠정 신호 (코스피 {len(fresh)}종목). 검증 기록에는 넣지 않음.'},
+           'meta': [{'label': '기준', 'value': f'{today} {now} KST 장중 시세 기준 잠정 신호 (코스피 {len(fresh)}종목). 처음 잡힌 시각·가격은 장중 기록(sd_ilog.json)에 따로 쌓음.'},
                     {'label': 'sd_intraday.py', 'value': open(__file__).read(), 'type': 'code', 'lang': 'python'}]}
     json.dump(out, open(f'{a.out}/sd_intraday.json', 'w'), ensure_ascii=False)
     print(json.dumps({'date': today, 'scanned_at': now, 'stocks': len(fresh), 'signals': len(rows),

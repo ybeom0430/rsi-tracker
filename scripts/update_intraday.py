@@ -9,8 +9,9 @@ if now.weekday() >= 5 or not ((9, 0) <= (now.hour, now.minute) <= (15, 40)):   #
     print('NOT UPDATED: outside KOSPI market hours', now.strftime('%H:%M')); sys.exit(2)
 out = tempfile.mkdtemp()
 r = subprocess.run([sys.executable, os.path.join(S, 'sd_intraday.py'), '--out', out, '--prev', os.path.join(D, 'sd_intraday.json'),
-                    '--stats', os.path.join(S, 'sd_stats.json')], check=True, capture_output=True, text=True)
+                    '--stats', os.path.join(S, 'sd_stats.json'), '--ilog', os.path.join(D, 'sd_ilog.json')], check=True, capture_output=True, text=True)
 info = json.loads(r.stdout.strip().splitlines()[-1]); print(json.dumps(info, ensure_ascii=False))
 if info['stocks'] < 500:
     print('NOT UPDATED: market closed or no prices'); sys.exit(2)
 shutil.copy(os.path.join(out, 'sd_intraday.json'), os.path.join(D, 'sd_intraday.json'))
+if os.path.exists(os.path.join(out, 'sd_ilog.json')): shutil.copy(os.path.join(out, 'sd_ilog.json'), os.path.join(D, 'sd_ilog.json'))

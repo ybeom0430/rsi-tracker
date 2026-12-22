@@ -133,7 +133,7 @@ def load_cache(cache):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', required=True); ap.add_argument('--log'); ap.add_argument('--backfill-since')
-    ap.add_argument('--cache'); ap.add_argument('--pkl'); ap.add_argument('--sdlog'); ap.add_argument('--cases'); a = ap.parse_args()
+    ap.add_argument('--cache'); ap.add_argument('--pkl'); ap.add_argument('--sdlog'); ap.add_argument('--cases'); ap.add_argument('--ilog'); a = ap.parse_args()
     here = os.path.dirname(os.path.abspath(__file__))
     model = json.load(open(f'{here}/model.json')); base = {r['key']: r for r in json.load(open(f'{here}/base_rates.json'))}
     os.makedirs(a.out, exist_ok=True)
@@ -245,6 +245,14 @@ def main():
         import sd_cases
         for mk, (px, names, _) in data.items(): print('cases', mk, sd_cases.write(px, names, mk, a.cases))
     sd_live.update_log(sdlog, {MK_KO[mk]: v[0] for mk, v in data.items()})
+    if a.ilog and os.path.exists(a.ilog):   # intraday record: grade it the same way, and mark whether the close confirmed each signal
+        ilog = {r['id']: r for r in json.load(open(a.ilog))['rows']}
+        sd_live.update_log(ilog, {MK_KO[mk]: v[0] for mk, v in data.items()})
+        last = asof.get('kr')
+        for e in ilog.values():
+            if e.get('confirmed') is None and last and e['entry_date'] <= last:
+                e['confirmed'] = e['id'].rsplit('|', 1)[0] in sdlog
+        json.dump(dict(rows=list(ilog.values())), open(f'{a.out}/sd_ilog.json', 'w'), ensure_ascii=False, separators=(',', ':'))
     sdmeta = meta_common[:1] + [{'label': 'sd_live.py', 'value': open(f'{here}/sd_live.py').read(), 'type': 'code', 'lang': 'python'}]
     json.dump({'rows': sdrows, 'meta': sdmeta}, open(f'{a.out}/sd_current.json', 'w'), ensure_ascii=False)
     json.dump({'rows': list(sdlog.values()), 'meta': sdmeta}, open(f'{a.out}/sd_log.json', 'w'), ensure_ascii=False)

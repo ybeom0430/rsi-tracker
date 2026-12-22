@@ -8,7 +8,7 @@ out = tempfile.mkdtemp()
 now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
 cases = (now.weekday() == 5 or '--cases' in sys.argv or not os.path.exists(os.path.join(D, 'cases', 'kr_index.json')))   # Saturday morning run (both markets closed for the week)
 cmd = [sys.executable, os.path.join(ROOT, 'scripts', 'tracker_daily.py'), '--out', out,
-       '--log', os.path.join(D, 'log.json'), '--sdlog', os.path.join(D, 'sd_log.json')]
+       '--log', os.path.join(D, 'log.json'), '--sdlog', os.path.join(D, 'sd_log.json'), '--ilog', os.path.join(D, 'sd_ilog.json')]
 if cases: cmd += ['--cases', os.path.join(out, 'cases')]
 subprocess.run(cmd, check=True)
 s = json.load(open(os.path.join(out, 'summary.json')))
@@ -30,6 +30,7 @@ try:   # a data source that returns an older last day than we already show (e.g.
         print('NOT UPDATED: last day went back', {k: (prev[k], s[k]) for k in back}); sys.exit(1)
 except (OSError, KeyError, IndexError, ValueError):
     pass
+if os.path.exists(os.path.join(out, 'sd_ilog.json')): shutil.copy(os.path.join(out, 'sd_ilog.json'), os.path.join(D, 'sd_ilog.json'))
 for src, dst in [('current.json', 'current.json'), ('log.json', 'log.json'), ('summary_rows.json', 'summary.json'),
                  ('calibration_live.json', 'calibration_live.json'), ('sd_current.json', 'sd_current.json'), ('sd_log.json', 'sd_log.json')]:
     shutil.copy(os.path.join(out, src), os.path.join(D, dst))
