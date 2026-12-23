@@ -86,6 +86,12 @@ def fetch_kr():
     _, idx = drop_unfinished({}, naver('KOSPI').Close, 'Asia/Seoul', (15, 52))
     return {c: x for c, x in px.items() if len(x) >= 120}, names, idx
 
+def align_last(px):
+    """The market's last day = the last day most stocks have. Yahoo sometimes returns the newest bar with a blank close for
+    almost every stock; taking the newest day of any single stock then threw all the others away. Bars after it are cut."""
+    last = pd.Series([df.index[-1] for df in px.values()]).mode().iloc[-1]
+    return {c: (df[df.index <= last] if df.index[-1] > last else df) for c, df in px.items()}, last
+
 def load_meta():
     p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'meta.json')
     return json.load(open(p)) if os.path.exists(p) else None
@@ -171,6 +177,7 @@ def main():
         if not a.cache:
             kq = fetch_kq()
             if kq and len(kq[0]) >= 100: data['kq'] = kq
+    data = {mk: (align_last(px)[0], names, idx) for mk, (px, names, idx) in data.items()}
     prev = json.load(open(a.log))['rows'] if a.log and os.path.exists(a.log) else []
     log = {r['id']: r for r in prev if r.get('source') == '실시간'}
     bt = {}
